@@ -35,7 +35,8 @@ exec node server.cjs --lan
 MAC
   chmod 755 start.command
   printf '%s\r\n' '@echo off' 'cd /d "%~dp0"' 'node server.cjs --lan' 'if errorlevel 1 pause' > start.cmd
-  cat > 先读我.txt <<'GUIDE'
+  # macOS zip can omit the UTF-8 filename flag. Keep the path portable.
+  cat > START-HERE.txt <<'GUIDE'
 风铃镇 · 魔潮守城
 
 单人可直接打开 index.html，保留同目录里的文件。
