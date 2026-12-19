@@ -391,10 +391,13 @@
           this.effect('heal', u);
         }
       } else if (id === 'arc') {
-        if (!this.enemies.length) return this.notice('当前没有敌人', true);
-        for (const u of this.enemies.filter(
-          (a) => this.allies.some((u) => dist(a, u) < 600) || !a.base || a.base === this.find('camp')?.id
-        )) {
+        const allies = this.allies,
+          camp = this.find('camp');
+        const affected = this.enemies.filter(
+          (a) => allies.some((u) => dist(a, u) < 600) || !a.base || a.base === camp?.id
+        );
+        if (!affected.length) return this.notice('我军附近没有敌人', true);
+        for (const u of affected) {
           u.ice = 10;
           this.hit(null, u, 90, 'ice');
         }
@@ -646,6 +649,13 @@
         }
       }
       if (s.guests.length) s.guests = s.guests.filter((g) => !g.done);
+      // Build the candidate lists once per step. Combat mutates the same
+      // objects and nearest() ignores units defeated earlier in this step.
+      const targets = {
+        players: s.units.filter((u) => !u.enemy),
+        guards: this.enemies,
+        forts: s.buildings.filter((b) => b.enemy),
+      };
       for (const u of s.units) {
         if (u.hp <= 0) continue;
         this.use(u.owner || u.targetOwner || 1);
@@ -653,7 +663,7 @@
           const inn = s.buildings.find((b) => b.kind === 'hotel' && dist(centerOf(b), u) < armorRange(b));
           u.hp = Math.min(u.max, u.hp + dt * ((inn ? inn.level * 7 : 0) + (s.civ.dao >= 2 ? 2 : 0)));
         }
-        this.fight(u, dt);
+        this.fight(u, dt, targets);
       }
       this.separate(dt);
       this.cleanup();

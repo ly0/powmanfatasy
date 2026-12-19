@@ -292,3 +292,28 @@ test('近距离放置辅助和建筑推荐点不占用保留地，移动不会�
   });
   assert.ok(g.allies.every((u) => u.x > 1380));
 });
+test('旧版河谷进度接入开放世界，读档不重复生成敌军和城镇', () => {
+  const g = new Game();
+  g.research('dao');
+  const inn = g.place('hotel', 886, 409);
+  const old = JSON.parse(g.snapshot());
+  old.version = 1;
+  old.result = 'peace';
+  old.buildings = old.buildings.filter((b) => !b.enemy);
+  old.units = old.units.filter((u) => !u.enemy);
+  for (const a of [...old.units, ...old.buildings]) delete a.owner;
+  for (const k of ['open', 'uid', 'cleared', 'trade', 'marks', 'regions', 'nextExplore', 'travel'])
+    delete old[k];
+  const migrated = new Game(old);
+  assert.equal(migrated.s.result, 'play');
+  assert.equal(migrated.s.main, 'dao');
+  assert.equal(migrated.allies.length, 3);
+  assert.equal(migrated.find('hotel').id, inn.id);
+  assert.equal(migrated.find('camp'), undefined);
+  assert.equal(migrated.s.buildings.filter((b) => b.enemy).length, 8);
+  const restored = new Game(JSON.parse(migrated.snapshot()));
+  assert.equal(restored.s.units.length, migrated.s.units.length);
+  assert.equal(restored.s.buildings.length, migrated.s.buildings.length);
+  run(restored, 12);
+  assert.ok(restored.s.stats.earn > 0);
+});

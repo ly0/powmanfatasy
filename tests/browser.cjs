@@ -191,3 +191,30 @@ test('小屏横向可滚动到研究按钮', async (t) => {
   await click('research/arc');
   assert.equal((await state()).main, 'arc');
 });
+test('世界地图能派兵出谷、跟随、开通驿站并调遣回城', async (t) => {
+  const { page, click, state } = await session(t, 1440, 900);
+  const mark = async (id) => {
+    const box = await page.locator('#atlas-map').boundingBox();
+    const [x, y] = await page.evaluate((id) => {
+      const { land, sites, app } = Valley;
+      const p = id === 0 ? app.g.find('hall') : sites[-id - 1];
+      return [(p.x - land.x) / land.w, (p.y - land.y) / land.h];
+    }, id);
+    await page.mouse.click(box.x + 3 + (box.width - 6) * x, box.y + 3 + (box.height - 6) * y);
+  };
+  await click('speed');
+  await click('speed');
+  await click('all');
+  await page.keyboard.press('m');
+  await mark(-1);
+  await click('march');
+  await page.waitForFunction(() => Valley.app.g.s.marks.includes(-1), null, { timeout: 16000 });
+  assert.ok(await page.evaluate(() => Valley.app.view.cam.x < 0 && Valley.app.ui.follow));
+  await click('atlas');
+  await mark(0);
+  await click('transit/0');
+  assert.ok((await state()).travel > 0);
+  assert.ok(
+    await page.evaluate(() => Valley.app.g.allies.every((u) => Valley.dist(u, Valley.app.g.home()) < 150))
+  );
+});

@@ -117,7 +117,7 @@
     centerHome() {
       this.ui.follow = false;
       this.view.cam.z = 1;
-      this.view.focus(this.g.s.uid === 1 ? { x: this.view.w < 761 ? 673 : 793, y: 485 } : this.g.home());
+      this.view.focus(this.g.s.uid === 1 ? { x: this.view.w < 761 ? 673 : 793, y: 496 } : this.g.home());
     }
     save(manual = false) {
       if (this.g.s.online) return;
@@ -169,7 +169,9 @@
           else view.focus(leader);
         }
         if (!ui.modal || this.redraw) {
-          view.render(g, ui, ui.modal ? 0 : dt);
+          const elapsed = Math.min(1, (t - (this.drawnAt ?? t)) / 1000);
+          view.render(g, ui, g.s.online ? elapsed : ui.modal ? 0 : dt);
+          this.drawnAt = t;
           this.redraw = false;
         }
         if (t >= this.nextSave) {
@@ -191,7 +193,7 @@
         ui.preview = null;
       }
       if (['career', 'sell'].includes(ui.modal) && !ui.ids.length) this.modal('');
-      if (g.s.result === 'loss' && ui.modal !== 'result') this.modal('result');
+      if (g.s.result === 'loss' && !['result', 'join'].includes(ui.modal)) this.modal('result');
       this.hud.refresh(this);
     }
     clear() {

@@ -10,7 +10,7 @@ function privateAddress(ip) {
 }
 const { WebSocketServer, WebSocket } = require('ws');
 const { World, STEP } = require('./server/world.cjs');
-const { frame } = require('./server/sync.cjs');
+const { frame, prepare } = require('./server/sync.cjs');
 const files = new Map();
 for (const file of [
   'index.html',
@@ -203,13 +203,14 @@ function createServer({ file = path.join(__dirname, '.data/world.sqlite'), invit
       lastSave = now;
       dirty = false;
     }
+    let batch;
     for (const ws of wss.clients) {
       if (!ws.uid || ws.readyState !== WebSocket.OPEN) continue;
       if (ws.bufferedAmount > 1024 * 1024) {
         ws.terminate();
         continue;
       }
-      if (ws.bufferedAmount < 128 * 1024) send(ws, frame(world, ws));
+      if (ws.bufferedAmount < 128 * 1024) send(ws, frame(world, ws, false, (batch ??= prepare(world))));
     }
   }, 16);
   const heartbeat = setInterval(() => {

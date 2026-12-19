@@ -1,0 +1,15 @@
+services:
+  world:
+    build: .
+    restart: unless-stopped
+    init: true
+    ports:
+      - "${WORLD_BIND:-127.0.0.1}:${PORT:-18765}:18765"
+    environment:
+      WORLD_INVITE: "${WORLD_INVITE:-}"
+    volumes:
+      - valley_data:/srv/valley/.data
+    stop_grace_period: 20s
+
+volumes:
+  valley_data:

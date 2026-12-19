@@ -133,3 +133,73 @@ test('共同出征，双方均获得战利品，世界不重置', (t) => {
     assert.equal(g.realms[uid].raid, null);
   }
 });
+test('共用一轮同步数据仍保留各自的队列和技能，跳帧后收到完整变化', (t) => {
+  const { prepare } = require('../server/sync.cjs');
+  const w = new World(':memory:');
+  t.after(() => w.close());
+  const peers = ['水月', '林海'].map((name) => ({ ...w.join({ name }), acks: [], events: [] }));
+  const barracks = place(w, 1, 'barracks'),
+    unit = w.game.allies[0];
+  const first = prepare(w);
+  for (const peer of peers) frame(w, peer, true, first);
+  w.command(1, { op: 'learn', id: unit.id, n: 0 });
+  w.command(1, { op: 'train', id: barracks.id, kind: 'archer' });
+  const batch = prepare(w);
+  const observer = frame(w, peers[1], false, batch);
+  assert.equal(observer.state.buildings, undefined);
+  assert.equal(observer.state.units, undefined);
+  const owner = frame(w, peers[0], false, batch);
+  assert.equal(owner.state.buildings[0].queue.length, 1);
+  assert.deepEqual(owner.state.units[0].skills, [0]);
+  w.command(1, { op: 'sell', id: barracks.id });
+  const interim = prepare(w);
+  assert.ok(frame(w, peers[0], false, interim).removed.includes(barracks.id));
+  const newInn = place(w, 1, 'hotel');
+  const next = frame(w, peers[1], false, prepare(w));
+  assert.ok(next.removed.includes(barracks.id));
+  const visibleInn = next.state.buildings.find((b) => b.id === newInn.id);
+  assert.ok(visibleInn && !Object.hasOwn(visibleInn, 'rate'));
+});
+test('守军伤亡消息发给所属领主，阵亡不影响其他人的兵位', (t) => {
+  const w = new World(':memory:');
+  t.after(() => w.close());
+  w.join({ name: '一' });
+  w.join({ name: '二' });
+  const g = w.game;
+  g.use(2);
+  const target = g.allies[0],
+    events = [];
+  w.emit = (uid, type, data) => {
+    if (type === 'notice') events.push({ uid, msg: data.msg });
+  };
+  g.use(1);
+  g.hit(g.enemies[0], target, 999, 'cut');
+  g.cleanup();
+  assert.equal(g.s.uid, 1);
+  assert.equal(g.pop, 2);
+  assert.deepEqual(events, [{ uid: 2, msg: '剑士阵亡' }]);
+  g.use(2);
+  assert.equal(g.pop, 1);
+});
+test('开通驿站、探索与调遣冷却分别记录，远方城址受保护', (t) => {
+  const w = new World(':memory:');
+  t.after(() => w.close());
+  const g = w.game;
+  w.join({ name: '山' });
+  w.join({ name: '海' });
+  const west = Valley.sites[0];
+  g.use(1);
+  assert.match(g.frontierError(Valley.homesteads[1].x + 202, Valley.homesteads[1].y), /其他领主/);
+  const ids = g.allies.map((u) => u.id);
+  assert.equal(w.command(1, { op: 'transit', ids, n: west.id }), false);
+  assert.ok(w.command(1, { op: 'move', ids, x: west.x, y: west.y + 35 }));
+  advance(w, 18);
+  assert.ok(g.realms[1].marks.includes(west.id));
+  assert.ok(!g.realms[2].marks.includes(west.id));
+  assert.ok(w.command(1, { op: 'transit', ids, n: 0 }));
+  assert.equal(w.command(1, { op: 'transit', ids, n: west.id }), false);
+  advance(w, 21);
+  assert.ok(w.command(1, { op: 'transit', ids, n: west.id }));
+  assert.ok(g.allies.every((u) => Valley.dist(west, u) < 150));
+  assert.equal(g.realms[2].travel, 0);
+});

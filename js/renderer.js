@@ -178,6 +178,7 @@
           heal: 0.83,
           aura: 0.9,
         }[f.kind] || 0.6;
+      if (this.effects.length > 320) this.effects.splice(0, 64);
       this.effects.push(f);
     }
     base(g, t) {
@@ -267,8 +268,8 @@
       const swing = this.effects.find((e) => e.kind === 'attack' && e.source === a.id);
       const leap = swing ? Math.sin((Math.PI * swing.time) / swing.life) : 0;
       c.save();
-      c.translate(a.x + a.face * leap * 7, a.y - lift);
-      c.rotate(a.walking ? Math.sin(phase) * 0.06 : a.face * leap * 0.15);
+      c.translate(a.x + (a.face || 1) * leap * 7, a.y - lift);
+      c.rotate(a.walking ? Math.sin(phase) * 0.06 : (a.face || 1) * leap * 0.15);
       if (a.ice > 0) c.filter = 'brightness(1.35) saturate(.5)';
       else if (hover) c.filter = 'brightness(1.18)';
       draw(c, a.kind, 0, 0, width, a.face < 0);
@@ -292,7 +293,7 @@
         c.fillRect(x - 2, y, width + 4, 8);
         c.fillStyle = '#6a4535';
         c.fillRect(x, y + 2, width, 4);
-        c.fillStyle = obj.enemy ? '#ff5452' : '#64eb68';
+        c.fillStyle = obj.enemy ? '#ff5452' : obj.owner === s.uid ? '#64eb68' : '#45e4dc';
         c.fillRect(x, y + 2, Math.max(0, (width * obj.hp) / obj.max), 4);
         c.fillStyle = '#fff9';
         c.fillRect(x, y + 2, (width * obj.hp) / obj.max, 1);
@@ -317,7 +318,10 @@
         c.fillStyle = '#ffd464';
         c.fillRect(obj.x - 41, y + 12, p * 82, 5);
       }
-      if (hover) label(c, obj.x, y - 10, displayName(s, obj), 17, '#fff6c8');
+      if (hover) {
+        const lord = obj.kind !== 'hall' && obj.owner !== s.uid && s.people?.[obj.owner];
+        label(c, obj.x, y - 10, (lord ? lord.name + ' · ' : '') + displayName(s, obj), 17, '#fff6c8');
+      }
     }
     range(b) {
       const p = centerOf(b),
@@ -554,7 +558,7 @@
               a.enemy ? '#ffce96' : a.owner === s.uid ? '#a9ebff' : '#8effd9'
             );
         }
-      for (const e of this.effects) this.showEffect(e);
+      for (const e of this.effects) if (visible(e)) this.showEffect(e);
       if (ui.casting && ui.aimAt) {
         const color = CIV[ui.casting].color,
           pt = ui.aimAt;

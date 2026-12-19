@@ -31,7 +31,24 @@ function publicObject(o, group, own) {
     });
   return base;
 }
-function frame(world, peer, full = false) {
+// Build public and owner-only rows once for a broadcast. Slow sockets may
+// skip frames, so each one remembers which comparison table it last received.
+function prepare(world) {
+  const people = world.people(),
+    rows = {},
+    versions = new Map();
+  for (const group of groups) {
+    rows[group] = world.game.s[group].map((o) => {
+      const shared = publicObject(o, group, false);
+      const own = o.owner && group !== 'guests' ? publicObject(o, group, true) : null;
+      const version = { shared: JSON.stringify(shared), own: own && JSON.stringify(own) };
+      versions.set(o.id, version);
+      return { shared, own, version };
+    });
+  }
+  return { people, roster: JSON.stringify(people), rows, versions };
+}
+function frame(world, peer, full = false, batch = prepare(world)) {
   const { game: g } = world,
     { s } = g,
     { uid } = peer;
@@ -47,8 +64,7 @@ function frame(world, peer, full = false) {
     cleared: s.cleared,
     revision: g.nav.revision,
   };
-  const people = world.people(),
-    roster = JSON.stringify(people);
+  const { people, roster, rows, versions } = batch;
   if (full || peer.roster !== roster) {
     state.people = people;
     peer.roster = roster;
@@ -57,21 +73,20 @@ function frame(world, peer, full = false) {
     state.feed = world.feed;
     peer.serial = world.serial;
   }
-  const old = full ? new Map() : peer.cache,
-    cache = new Map();
+  const old = full ? new Map() : peer.cache;
   for (const key of groups) {
     const changed = [];
-    for (const o of s[key]) {
-      const obj = publicObject(o, key, o.owner === uid);
-      const now = JSON.stringify(obj);
-      if (now !== old.get(o.id)) changed.push(obj);
-      cache.set(o.id, now);
+    for (const { shared, own, version } of rows[key]) {
+      const previous = old.get(shared.id);
+      if (own && shared.owner === uid) {
+        if (previous?.own !== version.own) changed.push(own);
+      } else if (previous?.shared !== version.shared) changed.push(shared);
     }
     if (changed.length || full) state[key] = changed;
   }
   const removed = [];
-  for (const id of old.keys()) if (!cache.has(id)) removed.push(id);
-  peer.cache = cache;
+  for (const id of old.keys()) if (!versions.has(id)) removed.push(id);
+  peer.cache = versions;
   return {
     type: full ? 'welcome' : 'state',
     state,
@@ -80,4 +95,4 @@ function frame(world, peer, full = false) {
     acks: peer.acks.splice(0),
   };
 }
-module.exports = { frame };
+module.exports = { frame, prepare };

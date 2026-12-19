@@ -11,7 +11,7 @@
   const nearest = (a, arr, reach = Infinity) => {
     let best = null;
     for (const b of arr) {
-      if (b.hp <= 0) continue;
+      if (b.hp <= 0 || (!b.w && (Math.abs(a.x - b.x) >= reach || Math.abs(a.y - b.y) >= reach))) continue;
       const d = gap(a, b);
       if (d < reach) {
         best = b;
@@ -167,10 +167,10 @@
         b.kind === 'academy' ? 'magic' : 'arrow'
       );
     },
-    target(u) {
+    target(u, targets) {
       const t = TROOPS[u.kind],
         order = u.order;
-      const hostile = u.enemy ? this.s.units.filter((a) => !a.enemy) : this.enemies;
+      const hostile = u.enemy ? targets.players : targets.guards;
       if (order?.type === 'hold') return nearest(u, hostile, t.range + 1);
       if (order?.type === 'attack') {
         const requested = this.get(order.id);
@@ -195,16 +195,9 @@
         if (dist(u, u.home) > 320) return null;
         return nearest(u, hostile, 204);
       }
-      return (
-        nearest(u, hostile, Math.max(150, t.range + 30)) ||
-        nearest(
-          u,
-          this.s.buildings.filter((b) => b.enemy),
-          t.range + 8
-        )
-      );
+      return nearest(u, hostile, Math.max(150, t.range + 30)) || nearest(u, targets.forts, t.range + 8);
     },
-    fight(u, dt) {
+    fight(u, dt, targets) {
       const t = TROOPS[u.kind];
       u.walking = false;
       for (const k of ['ice', 'rapid', 'weaken', 'guard']) u[k] = Math.max(0, u[k] - dt);
@@ -215,7 +208,7 @@
         if (this.walk(u, u.order, t.spd * (Valley.inValley(u.x, u.y) ? 1 : 2.2), dt)) u.order = null;
         return;
       }
-      const target = this.target(u);
+      const target = this.target(u, targets);
       if (!target) {
         if (u.enemy && !u.raid && dist(u, u.home) > 8) this.walk(u, u.home, t.spd, dt);
         return;
@@ -330,7 +323,12 @@
           this.mark('kill');
           for (const u of this.allies) if (u === a || dist(u, b) < 260) this.giveXP(u, u === a ? 23 : 13);
           this.float(b, '+24');
-        } else if (!b.enemy && !b.w) this.notice(TROOPS[b.kind].name + '阵亡', true);
+        } else if (!b.enemy && !b.w) {
+          const before = this.s.uid;
+          this.use(b.owner);
+          this.notice(TROOPS[b.kind].name + '阵亡', true);
+          this.use(before);
+        }
       }
     },
     cleanup() {

@@ -18,6 +18,16 @@ npm run lan
 - 服务器在线时，所有人下线后酒店、生产、训练和战斗仍在推进。主机停机或休眠期间不补算收益。重启从 SQLite 存档恢复。单人存档与多人世界分开。
 - 默认存档位于 `.data/world.sqlite`。可通过 `WORLD_FILE` 指定位置，`PORT` 指定端口，`WORLD_INVITE` 限制新建领主。一个世界使用一个服务进程。停服后备份整个存档目录。局域网模式使用 HTTP，公网部署应使用 HTTPS 与支持 WebSocket 的反向代理。
 
+![三位领主在同一世界协作](docs/multiplayer.jpg)
+
+### 使用 Docker Compose 常驻运行
+
+在独立主机上可用 `docker compose up -d --build --wait` 启动服务。默认仅映射到主机回环地址。通过 `WORLD_BIND` 选择要监听的主机地址，通过 `PORT` 选择宿主端口。可以把这些设置与可选的 `WORLD_INVITE` 一起放进本机的 `.env`。不要上传该文件。
+
+- 访问 `/health` 查看服务状态、在线人数和已用城址。`docker compose logs --tail 40 world` 查看启动日志。
+- 数据保存在独立的 `valley_data` 命名卷中，容器内路径为 `/srv/valley/.data`。重建容器会保留命名卷。请勿用 `down -v` 删除正式世界的数据卷。
+- 直接运行 Node.js 和使用 Compose 的默认数据目录分开。需要迁移时先停服，再完整复制数据库目录，确认容器里的 `node` 用户可读写，并让原客户端用恢复码登录。
+
 ## 开放世界
 
 按 **M** 打开世界地图。选择西风驿并派兵前往，按 **F** 跟随，**H** 回到主城。世界面积是原河谷的 49 倍，九片区域连续相通，包含 61 个探索地点和 9 个敌军据点。金矿和林场提供持续收入，集市提高房费，圣泉治疗士兵。驿站开通后可调遣部队，并在附近建设。每位领主单独记录探索进度。
@@ -82,12 +92,12 @@ npm run lan
 | `server.cjs`、`server/`、`js/network.js` | 共享世界、持久化、指令校验、增量同步和断线重连 |
 | [docs/art.md](docs/art.md) | 原始图集路径和各张美术的生成提示词 |
 
-在项目根目录运行。规则测试和打包只用 Node.js 标准库。浏览器测试通过 `npm ci` 安装锁定版本的 Playwright，默认使用本机 Chrome，也可以通过 `CHROME_BIN` 指定浏览器可执行文件。
+在项目根目录运行以下命令。浏览器测试使用 Playwright 和本机 Chrome，也可以通过 `CHROME_BIN` 指定浏览器可执行文件。联机测试使用临时端口和独立数据库，模拟两个玩家、跨浏览器登录和服务器重启。
 
 ```sh
+npm ci
 npm test
 npm run build
-npm ci
 npm run test:browser
 GAME_HTML=dist/风铃镇.html npm run test:browser
 ```

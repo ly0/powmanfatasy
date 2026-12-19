@@ -1,0 +1,12 @@
+*
+!package.json
+!package-lock.json
+!index.html
+!game.css
+!server.cjs
+!server
+!server/*.cjs
+!js
+!js/*.js
+!assets
+!assets/*.png

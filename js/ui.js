@@ -645,7 +645,11 @@
       return (
         this.identity(g.s, o, '<small>' + (o.w ? (o.rank || 1) + ' 星据点' : '攻击 ' + o.atk) + '</small>') +
         '<div class="info">' +
-        (o.kind === 'camp' ? '交战后敌军将定期反击' : '可与其他领主共同讨伐') +
+        (o.kind === 'camp'
+          ? '交战后敌军将定期反击'
+          : g.s.online
+            ? '可与其他领主共同讨伐'
+            : '击破据点可获得战利品') +
         '<small>守军会射箭并派出援军。建议先组建部队，学习技能。</small></div>' +
         '<div class="tools">' +
         action('assault', icon('swords', 23) + '全军进攻', 'soft danger') +
