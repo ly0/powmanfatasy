@@ -2,6 +2,19 @@
 (() => {
   const { W, H, images, draw, sprites, roster, heroArt, guests, beasts, clamp, distance } = Bell;
   const TAU = Math.PI * 2;
+  // The order matters most when the whole party fires on one enemy.
+  const groundEffects = new Set([
+    'nova',
+    'bloom',
+    'quake',
+    'spin',
+    'fire',
+    'ice',
+    'slice',
+    'dash',
+    'ray',
+    'iceRay',
+  ]);
   const teamColors = ['#90ffce', '#74d4ff', '#ffbd70', '#e8a0ff'];
   const nameColor = (id) => teamColors[(id - 1) % 4];
   function circle(c, x, y, r, fill, line, w = 2, ry = r, start = 0, end = TAU) {
@@ -278,7 +291,13 @@
           level: 0.8,
         }[e.type] || 0.45;
       if (this.fx.length > 310) this.fx.shift();
-      this.fx.push({ ...e, start: this.time, duration, seed: Math.random() * TAU });
+      this.fx.push({
+        ...e,
+        ground: groundEffects.has(e.type),
+        start: this.time,
+        duration,
+        seed: Math.random() * TAU,
+      });
     }
     // Interpolate only the display positions. The simulation snapshot stays
     // untouched for input validation, spell targets, the HUD and the next frame.
@@ -347,6 +366,10 @@
         );
       }
       for (const z of s.zones) if (this.visible(z, z.r + 80)) field(c, z, t);
+      // Friendly flashes stay beneath enemy telegraphs. Characters are drawn
+      // above both, so the edge of a safe lane remains readable under fire.
+      this.fx = this.fx.filter((e) => e.start + e.duration > this.time);
+      for (const e of this.fx) if (e.ground) this.particle(e);
       for (const b of s.shots) if (b.start !== undefined) hazard(c, b, s.t);
       if (s.wild && this.visible(s.wild)) {
         const p = s.wild,
@@ -695,11 +718,13 @@
       const deck = [...s.mobs, ...s.pets, ...s.players]
         .map(actor)
         .filter((a) => this.visible(a))
-        .sort((a, b) => a.y - b.y);
+        .sort(
+          (a, b) =>
+            Number(a.id === me) - Number(b.id === me) || Number(!!a.hero) - Number(!!b.hero) || a.y - b.y
+        );
       for (const a of deck) this.actor(a, me, s);
+      for (const e of this.fx) if (!e.ground) this.particle(e);
       for (const b of s.shots) if (b.start === undefined) hazard(c, actor(b), s.t);
-      this.fx = this.fx.filter((e) => e.start + e.duration > this.time);
-      for (const e of this.fx) this.particle(e);
       this.directions(s, me, actor);
       if (this.lastRadar === 0 || this.time - this.lastRadar > 0.1) {
         this.map(s, me);
