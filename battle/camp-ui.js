@@ -383,8 +383,16 @@
         '</p>'
       );
     }
-    barracks(b, s, p, mine) {
+    barracks(b, p, mine) {
       const n = mine.length + b.queue.length;
+      const learner = mine.find((u) => u.points > 0);
+      const learn = learner
+        ? cmd(
+            'select/' + learner.id,
+            icon(learner.kind, 22) + troopKinds[learner.kind].name + '学技能',
+            'chosen'
+          )
+        : '';
       return (
         '<div class="camp-row prices">' +
         Object.entries(troopKinds)
@@ -402,6 +410,7 @@
         '/' +
         armyLimit(b) +
         ' 兵位　' +
+        learn +
         (b.queue
           .map((q, i) => {
             const txt =
@@ -410,7 +419,7 @@
               ? '<span>赠 ' + txt + '</span>'
               : cmd('cancel/' + q.id, txt + ' ×', '', '取消训练并退款');
           })
-          .join('') || '点击兵种训练') +
+          .join('') || (learner ? '' : n >= armyLimit(b) ? '兵位已满' : '点击兵种训练')) +
         '</div>'
       );
     }
@@ -464,7 +473,7 @@
         meters(b.hp, b.max)
       );
       if (k === 'hotel') html += this.hotel(b, s, admin);
-      else if (k === 'barracks' && admin) html += this.barracks(b, s, p, mine);
+      else if (k === 'barracks' && admin) html += this.barracks(b, p, mine);
       else if (k === 'mill') html += this.workshop(b, s, p, admin);
       else html += '<p>' + plan.info + '</p>';
       html += this.branch(p, b, admin);

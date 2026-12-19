@@ -295,6 +295,7 @@
   justify-content: center;
 }
 #camp-dock .queue {
+  min-height: 32px;
   font-size: 12px;
   gap: 4px;
   color: #ffe19a;
@@ -615,6 +616,7 @@
   #level {
     bottom: calc(var(--bottom) + 238px);
   }
+  .has-soldiers #hints,
   .has-soldiers #interaction,
   .has-soldiers #level {
     bottom: calc(var(--bottom) + 277px);
@@ -707,6 +709,8 @@
   #level {
     bottom: calc(var(--bottom) + 70px);
   }
+  .has-soldiers #hints,
+  .has-soldiers #interaction,
   .has-soldiers #level {
     bottom: calc(var(--bottom) + 112px);
   }
@@ -862,15 +866,30 @@
   }
   #hud.inspecting #level:not(:empty) {
     bottom: auto;
-    top: calc(var(--top) + 96px);
+    top: calc(var(--top) + 108px);
+  }
+  #hud.inspecting #level .blessing {
+    min-height: 60px;
+    padding: 3px;
+  }
+  #hud.inspecting #level .blessing small {
+    line-height: 1.12;
+    margin-top: 1px;
+  }
+  #hud.inspecting #level .blessing .sprite {
+    display: none;
   }
   #toast {
     top: auto;
-    bottom: calc(var(--bottom) + 181px);
+    bottom: calc(max(10px, env(safe-area-inset-bottom)) + 181px);
   }
   #game:has(#hud.inspecting) #toast {
     top: 21%;
     bottom: auto;
+  }
+  #game:has(#hud.inspecting #level:not(:empty)) #toast {
+    top: calc(max(10px, env(safe-area-inset-top)) + 82px);
+    padding-block: 2px;
   }
 }
 

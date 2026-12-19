@@ -159,6 +159,32 @@ for (const phone of [false, true]) {
   );
 }
 
+test('鼠标开局后切到触控，兼容 WebKit 合成的点击并防止误触新按钮', async (t) => {
+  const { page, btn } = await open(t, true);
+  await btn('solo').click();
+  await page.waitForSelector('#camp-tools button');
+  const tap = (down, click) =>
+    page.evaluate(
+      ([down, click]) => {
+        const item = (k) => document.querySelector('#camp-tools [data-ui="camp/plan/' + k + '"]');
+        // Mobile WebKit can issue touch down/up on id 0 and a compatibility click on mouse id 1.
+        for (const type of ['pointerdown', 'pointerup']) {
+          item(down).dispatchEvent(
+            new PointerEvent(type, { bubbles: true, pointerId: 0, pointerType: 'touch' })
+          );
+        }
+        item(click).dispatchEvent(
+          new PointerEvent('click', { bubbles: true, pointerId: 1, pointerType: 'mouse', detail: 1 })
+        );
+        return Bell.app.camp.plan;
+      },
+      [down, click]
+    );
+  assert.equal(await tap('hotel', 'hotel'), 'hotel');
+  assert.equal(await tap('hotel', 'barracks'), 'hotel');
+  assert.equal(await tap('barracks', 'barracks'), 'barracks');
+});
+
 test('小屏从酒店切到兵营，贴近城防按钮的落点不会触发二次点击', async (t) => {
   const { page, act, wait } = await open(t, true);
   for (const [width, height] of [
@@ -441,11 +467,13 @@ test('电脑建房，解码二维码，手机用邀请链接加入、更换英�
   await a.act('camp/close');
   await place(b.page, 'barracks', 216, 0, true);
   await b.act('camp/train/wizard');
-  await b.act('camp/close');
   await a.wait(() => Bell.app.s.troops[0]?.owner === 2);
-  await b.page.locator('#troop-list .unit').first().tap();
+  await b.page.locator('#camp-dock .queue button', { hasText: '剑士学技能' }).tap();
   await b.act('camp/teach/0');
   await a.wait(() => Bell.app.s.troops[0].skills[0] === 1);
+  await b.act('camp/close');
+  await b.page.locator('#troop-list .unit').first().tap();
+  await b.wait(() => Bell.app.camp.id === Bell.app.s.troops[0].id);
   const previous = await a.page.evaluate(() => Bell.app.s.t);
   await b.page.reload();
   await b.ready();

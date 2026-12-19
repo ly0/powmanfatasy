@@ -533,11 +533,11 @@
       // A tap that places a building can reveal a different control under the
       // finger before click fires. Only activate the control originally pressed.
       const pressed = new Map();
-      let lastPointer;
+      let released;
       document.addEventListener(
         'pointerdown',
         (e) => {
-          lastPointer = e.pointerId;
+          released = undefined;
           pressed.set(e.pointerId, e.target.closest('[data-ui]')?.dataset.ui || '');
           if (pressed.size > 16) pressed.delete(pressed.keys().next().value);
           this.pointerDown(e);
@@ -545,14 +545,23 @@
         { passive: false }
       );
       document.addEventListener('pointermove', (e) => this.pointerMove(e), { passive: false });
-      for (const k of ['pointerup', 'pointercancel']) document.addEventListener(k, (e) => this.pointerUp(e));
+      for (const k of ['pointerup', 'pointercancel']) {
+        document.addEventListener(k, (e) => {
+          // WebKit can use the mouse id for the click following a touch. Pair
+          // the press with its own release while both still share a pointer id.
+          released = e.type === 'pointerup' ? pressed.get(e.pointerId) : undefined;
+          pressed.delete(e.pointerId);
+          this.pointerUp(e);
+        });
+      }
       document.addEventListener('contextmenu', (e) => {
         if (!e.target.matches('input')) e.preventDefault();
       });
       document.addEventListener('click', (e) => {
         const button = e.target.closest('[data-ui]');
-        const id = e.pointerId ?? lastPointer;
-        if (e.detail && pressed.has(id) && pressed.get(id) !== (button?.dataset.ui || '')) return;
+        const source = released;
+        released = undefined;
+        if (e.detail && source !== undefined && source !== (button?.dataset.ui || '')) return;
         if (button && !button.disabled && (!this.layer || button.closest('#pop'))) {
           if (button.matches('.skill') && e.detail > 0) return;
           this.act(button.dataset.ui);
