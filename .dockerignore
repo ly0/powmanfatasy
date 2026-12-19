@@ -2,6 +2,10 @@
 !package.json
 !package-lock.json
 !index.html
+!town.html
+!battle
+!battle/*.js
+!battle/*.css
 !game.css
 !server.cjs
 !server

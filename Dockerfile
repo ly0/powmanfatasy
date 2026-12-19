@@ -3,7 +3,8 @@ WORKDIR /srv/valley
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund \
     && mkdir /srv/valley/.data && chown node:node /srv/valley/.data
-COPY index.html game.css server.cjs ./
+COPY index.html town.html game.css server.cjs ./
+COPY battle/ ./battle/
 COPY server/ ./server/
 COPY js/ ./js/
 COPY assets/ ./assets/

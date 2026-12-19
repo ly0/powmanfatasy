@@ -8,17 +8,26 @@ function privateAddress(ip) {
     ip === '::1' || /^(127\.|10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.)/.test(ip?.replace(/^::ffff:/, ''))
   );
 }
+function lanAddresses() {
+  return Object.values(os.networkInterfaces())
+    .flat()
+    .filter((i) => !i.internal && i.family === 'IPv4' && privateAddress(i.address))
+    .map((i) => i.address);
+}
 const { WebSocketServer, WebSocket } = require('ws');
+const { Rooms } = require('./server/rooms.cjs');
 const { World, STEP } = require('./server/world.cjs');
 const { frame, prepare } = require('./server/sync.cjs');
 const files = new Map();
 for (const file of [
   'index.html',
+  'town.html',
   'game.css',
-  ...['js', 'assets'].flatMap((dir) =>
+  'battle/main.css',
+  ...['js', 'battle', 'assets'].flatMap((dir) =>
     fs
       .readdirSync(path.join(__dirname, dir))
-      .filter((f) => (dir === 'js' ? f.endsWith('.js') : f.endsWith('.png')))
+      .filter((f) => (dir === 'assets' ? f.endsWith('.png') : f.endsWith('.js')))
       .map((f) => dir + '/' + f)
   ),
 ]) {
@@ -26,6 +35,7 @@ for (const file of [
   files.set('/' + file, filePath);
 }
 files.set('/', files.get('/index.html'));
+files.set('/room-qr.js', require.resolve('qrcode-generator'));
 const types = {
   '.js': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
@@ -41,6 +51,7 @@ const reject = (ws, error) => {
 };
 function createServer({ file = path.join(__dirname, '.data/world.sqlite'), invite = '', lan = false } = {}) {
   const world = new World(file);
+  const parties = new Rooms(invite);
   const web = http.createServer((req, res) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'no-referrer');
@@ -54,10 +65,18 @@ function createServer({ file = path.join(__dirname, '.data/world.sqlite'), invit
     }
     const url = req.url.split('?')[0];
     if (url === '/health') {
+      // Only suggest a LAN address to a local host using the LAN launcher.
+      const peer = req.socket.remoteAddress?.replace(/^::ffff:/, '');
+      const local = peer === '::1' || peer?.startsWith('127.');
+      const addr = web.address();
+      const ip = lan && local && addr.address === '0.0.0.0' && lanAddresses()[0];
       res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
       return res.end(
         JSON.stringify({
           status: 'ok',
+          parties: parties.rooms.size,
+          partySize: 4,
+          lanHost: ip ? ip + ':' + addr.port : undefined,
           online: world.online.size,
           settlers: world.accounts.length,
           capacity: Valley.homesteads.length,
@@ -101,12 +120,13 @@ function createServer({ file = path.join(__dirname, '.data/world.sqlite'), invit
   web.on('upgrade', (req, socket, head) => {
     const { origin, host } = req.headers;
     if (
-      req.url !== '/world' ||
-      wss.clients.size >= 100 ||
+      (req.url !== '/world' && req.url !== '/party') ||
+      wss.clients.size + parties.wss.clients.size >= 100 ||
       (origin && origin !== 'http://' + host && origin !== 'https://' + host)
     )
       return socket.destroy();
-    wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, req));
+    const service = req.url === '/party' ? parties.wss : wss;
+    service.handleUpgrade(req, socket, head, (ws) => service.emit('connection', ws, req));
   });
   world.emit = (uid, event, data) => {
     if (event === 'frontier') {
@@ -194,6 +214,7 @@ function createServer({ file = path.join(__dirname, '.data/world.sqlite'), invit
     last = now;
     while (debt >= STEP) {
       world.tick();
+      parties.tick();
       debt -= STEP;
     }
     if (now - lastFrame < 95) return;
@@ -214,7 +235,7 @@ function createServer({ file = path.join(__dirname, '.data/world.sqlite'), invit
     }
   }, 16);
   const heartbeat = setInterval(() => {
-    for (const ws of wss.clients) {
+    for (const ws of [...wss.clients, ...parties.wss.clients]) {
       if (!ws.alive) {
         ws.terminate();
         continue;
@@ -230,11 +251,12 @@ function createServer({ file = path.join(__dirname, '.data/world.sqlite'), invit
     clearInterval(heartbeat);
     for (const ws of wss.clients) ws.terminate();
     wss.close();
+    parties.close();
     world.close();
     stopping = new Promise((resolve) => web.close(resolve));
     return stopping;
   }
-  return { web, world, wss, stop };
+  return { web, world, wss, parties, stop };
 }
 module.exports = { createServer };
 if (require.main === module) {
@@ -248,13 +270,8 @@ if (require.main === module) {
     process.exitCode = 1;
   });
   server.web.listen(port, host, () => {
-    const ips = lan
-      ? Object.values(os.networkInterfaces())
-          .flat()
-          .filter((i) => i.family === 'IPv4' && privateAddress(i.address))
-          .map((i) => i.address)
-      : [host];
-    for (const ip of ips) console.log('风铃镇 · 共享世界  http://' + ip + ':' + server.web.address().port);
+    const ips = lan && host === '0.0.0.0' ? ['127.0.0.1', ...lanAddresses()] : [host];
+    for (const ip of ips) console.log('风铃镇 · 魔潮之夜  http://' + ip + ':' + server.web.address().port);
   });
   for (const signal of ['SIGTERM', 'SIGINT']) process.once(signal, () => server.stop());
 }

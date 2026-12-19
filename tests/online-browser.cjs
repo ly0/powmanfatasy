@@ -59,7 +59,7 @@ test('两个浏览器加入同一世界，联机经营、互访、消息、跨�
     return host.web.address().port;
   };
   const port = await launch(0),
-    url = 'http://127.0.0.1:' + port + '/';
+    url = 'http://127.0.0.1:' + port + '/town.html';
   const one = await connect(browser, url, '青云', errors);
   const two = await connect(browser, url, '星河', errors, true);
   await one.page.waitForFunction(() => Valley.app.g.s.people[2]?.online);

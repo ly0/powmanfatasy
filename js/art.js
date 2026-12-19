@@ -1,4 +1,5 @@
 'use strict';
+globalThis.Valley = globalThis.Valley || {};
 (() => {
   // Source rectangles in the original PNG atlases.
   const boxes = {
@@ -117,16 +118,16 @@
   };
   const images = {},
     sprites = {};
-  const loadArt = () =>
+  const loadArt = (names = ['valley', 'banners', 'grounds', ...Object.keys(boxes)], extra = {}) =>
     Promise.all(
-      ['valley', 'banners', 'grounds', ...Object.keys(boxes)].map(
+      names.map(
         (name) =>
           new Promise((resolve, reject) => {
             const im = (images[name] = new Image());
             im.onload = () => {
               if (name === 'banners')
                 document.documentElement.style.setProperty('--banners', 'url(' + im.src + ')');
-              for (const [key, [x, y, w, h]] of Object.entries(boxes[name] || {})) {
+              for (const [key, [x, y, w, h]] of Object.entries(boxes[name] || extra[name] || {})) {
                 sprites[key] = { im, x, y, w, h, ratio: h / w };
               }
               resolve();

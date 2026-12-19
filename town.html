@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#3b231b" />
+    <title>风铃镇 · 文明纪元</title>
+    <link rel="stylesheet" href="game.css" />
+  </head>
+  <body>
+    <main id="app">
+      <canvas id="world" aria-label="风铃镇地图，点击建筑或士兵进行操作"></canvas>
+      <div id="loading">正在绘制风铃镇…</div>
+      <header id="top">
+        <button class="wood town" data-act="home" data-tip="回到城镇中心  ·  H"></button>
+        <div class="wood resources" aria-label="城镇资源"></div>
+        <div class="time-controls">
+          <div class="wood clock"></div>
+          <button
+            class="wood"
+            id="members"
+            data-act="members"
+            data-tip="查看领主、访问城镇和发消息"
+            hidden
+          ></button>
+          <button
+            class="wood square"
+            id="pause"
+            data-act="pause"
+            data-tip="暂停或继续  ·  空格"
+            aria-label="暂停"
+          ></button>
+          <button class="wood square" id="speed" data-act="speed" data-tip="切换游戏速度  ·  T">1×</button>
+          <button
+            class="wood square"
+            id="menu"
+            data-act="menu"
+            data-tip="设置与帮助  ·  Esc"
+            aria-label="设置与帮助"
+          ></button>
+        </div>
+      </header>
+      <aside id="tasks"></aside>
+      <div id="messages" aria-live="polite"></div>
+      <div id="minibox">
+        <aside id="world-tools"></aside>
+        <div class="wood mini-frame">
+          <canvas id="mini" width="360" height="225" aria-label="小地图"></canvas>
+        </div>
+        <div id="zoom"></div>
+      </div>
+      <aside id="actions"></aside>
+      <div id="dock"></div>
+      <div id="modal" hidden></div>
+      <div id="tooltip" hidden></div>
+      <noscript>请使用支持 JavaScript 的浏览器打开游戏。</noscript>
+    </main>
+    <script src="js/world.js"></script>
+    <script src="js/terrain.js"></script>
+    <script src="js/data.js"></script>
+    <script src="js/game.js"></script>
+    <script src="js/combat.js"></script>
+    <script src="js/explore.js"></script>
+    <script src="js/art.js"></script>
+    <script src="js/worldview.js"></script>
+    <script src="js/renderer.js"></script>
+    <script src="js/ui.js"></script>
+    <script src="js/network.js"></script>
+    <script src="js/main.js"></script>
+  </body>
+</html>

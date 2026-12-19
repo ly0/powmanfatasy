@@ -1,13 +1,13 @@
 'use strict';
 // Run in an environment with Playwright and Chrome installed. No server required.
-// Use GAME_HTML to test the packed, single-file version in an empty directory.
+// Use TOWN_HTML to test the packed, single-file version in an empty directory.
 const { chromium } = require('playwright');
 const { pathToFileURL } = require('node:url');
 const path = require('node:path');
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const file = pathToFileURL(
-  path.resolve(process.env.GAME_HTML || path.join(__dirname, '..', 'index.html'))
+  path.resolve(process.env.TOWN_HTML || path.join(__dirname, '..', 'town.html'))
 ).href;
 let browser;
 before(async () => {

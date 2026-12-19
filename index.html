@@ -4,71 +4,61 @@
     <meta charset="utf-8" />
     <meta
       name="viewport"
-      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
+      content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no"
     />
-    <meta name="theme-color" content="#3b231b" />
-    <title>风铃镇 · 文明纪元</title>
-    <link rel="stylesheet" href="game.css" />
+    <meta name="theme-color" content="#07192c" />
+    <title>风铃镇 · 魔潮之夜</title>
+    <link rel="stylesheet" href="battle/main.css" />
   </head>
   <body>
-    <main id="app">
-      <canvas id="world" aria-label="风铃镇地图，点击建筑或士兵进行操作"></canvas>
-      <div id="loading">正在绘制风铃镇…</div>
-      <header id="top">
-        <button class="wood town" data-act="home" data-tip="回到城镇中心  ·  H"></button>
-        <div class="wood resources" aria-label="城镇资源"></div>
-        <div class="time-controls">
-          <div class="wood clock"></div>
-          <button
-            class="wood"
-            id="members"
-            data-act="members"
-            data-tip="查看领主、访问城镇和发消息"
-            hidden
-          ></button>
-          <button
-            class="wood square"
-            id="pause"
-            data-act="pause"
-            data-tip="暂停或继续  ·  空格"
-            aria-label="暂停"
-          ></button>
-          <button class="wood square" id="speed" data-act="speed" data-tip="切换游戏速度  ·  T">1×</button>
-          <button
-            class="wood square"
-            id="menu"
-            data-act="menu"
-            data-tip="设置与帮助  ·  Esc"
-            aria-label="设置与帮助"
-          ></button>
+    <main id="game">
+      <div id="splash">风铃镇 <small>正在唤醒英雄…</small></div>
+      <section id="title" hidden>
+        <div class="key-art"></div>
+        <div id="petals" aria-hidden="true"></div>
+        <div class="title-box">
+          <div class="logo">
+            <h1 data-title="风铃镇">风铃镇</h1>
+            <div class="subtitle"><span></span>魔潮之夜<span></span></div>
+          </div>
+          <div id="choose"></div>
+          <div id="launch"></div>
         </div>
-      </header>
-      <aside id="tasks"></aside>
-      <div id="messages" aria-live="polite"></div>
-      <div id="minibox">
-        <aside id="world-tools"></aside>
-        <div class="wood mini-frame">
-          <canvas id="mini" width="360" height="225" aria-label="小地图"></canvas>
+        <div id="corner"></div>
+        <div id="record"></div>
+      </section>
+      <section id="field" hidden>
+        <canvas id="arena" aria-label="魔潮战场"></canvas>
+        <div id="hud">
+          <div id="health"></div>
+          <div id="timing"></div>
+          <div id="play-tools"></div>
+          <canvas id="radar" width="320" height="218" aria-label="战场小地图"></canvas>
+          <div id="squad"></div>
+          <div id="squad-pets"></div>
+          <div id="hints"></div>
+          <div id="interaction"></div>
+          <div id="level"></div>
+          <div id="controls"></div>
+          <div id="stick"><i></i></div>
+          <div id="telegraph"></div>
         </div>
-        <div id="zoom"></div>
-      </div>
-      <aside id="actions"></aside>
-      <div id="dock"></div>
-      <div id="modal" hidden></div>
-      <div id="tooltip" hidden></div>
-      <noscript>请使用支持 JavaScript 的浏览器打开游戏。</noscript>
+      </section>
+      <div id="pop" hidden></div>
+      <div id="toast" role="status" hidden></div>
     </main>
-    <script src="js/world.js"></script>
-    <script src="js/terrain.js"></script>
-    <script src="js/data.js"></script>
-    <script src="js/game.js"></script>
-    <script src="js/combat.js"></script>
-    <script src="js/explore.js"></script>
     <script src="js/art.js"></script>
-    <script src="js/worldview.js"></script>
-    <script src="js/renderer.js"></script>
-    <script src="js/ui.js"></script>
-    <script src="js/network.js"></script>
-    <script src="js/main.js"></script>
+    <script src="battle/rules.js"></script>
+    <script src="battle/arena.js"></script>
+    <script src="battle/spells.js"></script>
+    <script src="battle/wild.js"></script>
+    <script src="battle/tides.js"></script>
+    <script src="battle/wire.js"></script>
+    <script src="battle/art.js"></script>
+    <script src="battle/render.js"></script>
+    <script src="battle/sound.js"></script>
+    <script src="battle/interface.js"></script>
+    <script src="battle/party.js"></script>
+    <script src="battle/main.js"></script>
   </body>
 </html>
