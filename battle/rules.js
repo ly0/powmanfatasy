@@ -8,7 +8,10 @@ globalThis.Bell = {};
     LIMIT = 22 * 60,
     W = 3456,
     H = 2304;
-  const bounds = { x: 300, y: 250, right: W - 300, bottom: H - 250 };
+  // W and H describe the minimap window, not the world. A numeric guard well
+  // beyond one round's travel keeps coordinates stable even for bogus input.
+  const edge = 2 ** 24;
+  const bounds = { x: -edge, y: -edge, right: edge, bottom: edge };
   const clamp = (n, a, b) => Math.min(b, Math.max(a, n));
   const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
   const locate = (x, y) => ({ x: clamp(x, bounds.x, bounds.right), y: clamp(y, bounds.y, bounds.bottom) });
@@ -141,7 +144,7 @@ globalThis.Bell = {};
     ['rock', '晶岩巨像', 255, 59, 29, 34],
     ['wolf', '霜狼', 122, 137, 19, 24],
     ['king', '绯冠菇王', 1, 65, 32, 52],
-    ['knight', '黑焰骑士', 1, 81, 36, 54],
+    ['darkKnight', '黑焰骑士', 1, 81, 36, 54],
     ['dragon', '寒霜翼龙', 1, 92, 39, 58],
     ['eclipse', '蚀月魔龙', 1, 81, 43, 72],
   ].map(([id, name, hp, speed, damage, r]) => ({ id, name, hp, speed, damage, r }));

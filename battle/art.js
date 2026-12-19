@@ -26,7 +26,7 @@
       rock: [719, 368, 345, 311],
       wolf: [1093, 367, 355, 305],
       king: [0, 699, 360, 361],
-      knight: [360, 705, 359, 357],
+      darkKnight: [360, 705, 359, 357],
       dragon: [719, 699, 351, 357],
       eclipse: [1070, 701, 378, 361],
     },
@@ -47,8 +47,22 @@
   };
   const heroArt = (key) => (['ice', 'rifle', 'lotus'].includes(key) ? key + 'Hero' : key);
   const load = async () => {
-    await loadArt(['nightfall', 'glade', 'icons', 'relics', ...Object.keys(sheets)], sheets);
-    document.documentElement.style.setProperty('--night', 'url("' + images.nightfall.src + '")');
+    await loadArt(
+      [
+        'haven',
+        'icons',
+        'relics',
+        'buildings',
+        'props',
+        'actors',
+        'biomes',
+        'districts',
+        'civilizations',
+        ...Object.keys(sheets),
+      ],
+      sheets
+    );
+    document.documentElement.style.setProperty('--night', 'url("' + images.haven.src + '")');
   };
   const paths = {
     play: 'M6 3L21 12 6 21Z',

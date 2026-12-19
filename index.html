@@ -7,8 +7,9 @@
       content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no"
     />
     <meta name="theme-color" content="#07192c" />
-    <title>风铃镇 · 魔潮之夜</title>
+    <title>风铃镇 · 魔潮守城</title>
     <link rel="stylesheet" href="battle/main.css" />
+    <link rel="stylesheet" href="battle/camp.css" />
   </head>
   <body>
     <main id="game">
@@ -19,8 +20,9 @@
         <div class="title-box">
           <div class="logo">
             <h1 data-title="风铃镇">风铃镇</h1>
-            <div class="subtitle"><span></span>魔潮之夜<span></span></div>
+            <div class="subtitle"><span></span>魔潮守城<span></span></div>
           </div>
+          <p class="premise">经营酒店　·　招兵学技能　·　合作守城</p>
           <div id="choose"></div>
           <div id="launch"></div>
         </div>
@@ -34,8 +36,14 @@
           <div id="timing"></div>
           <div id="play-tools"></div>
           <canvas id="radar" width="320" height="218" aria-label="战场小地图"></canvas>
+          <div id="supplies"></div>
+          <div id="stronghold"></div>
           <div id="squad"></div>
           <div id="squad-pets"></div>
+          <div id="camp-tools"></div>
+          <div id="troop-list"></div>
+          <div id="camp-dock"></div>
+          <div id="placement"></div>
           <div id="hints"></div>
           <div id="interaction"></div>
           <div id="level"></div>
@@ -49,15 +57,21 @@
     </main>
     <script src="js/art.js"></script>
     <script src="battle/rules.js"></script>
+    <script src="battle/land.js"></script>
     <script src="battle/arena.js"></script>
+    <script src="battle/settlement.js"></script>
+    <script src="battle/troops.js"></script>
+    <script src="battle/siege.js"></script>
     <script src="battle/spells.js"></script>
     <script src="battle/wild.js"></script>
     <script src="battle/tides.js"></script>
     <script src="battle/wire.js"></script>
     <script src="battle/art.js"></script>
     <script src="battle/render.js"></script>
+    <script src="battle/landscape.js"></script>
     <script src="battle/sound.js"></script>
     <script src="battle/interface.js"></script>
+    <script src="battle/camp-ui.js"></script>
     <script src="battle/party.js"></script>
     <script src="battle/main.js"></script>
   </body>

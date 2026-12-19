@@ -1,0 +1,887 @@
+/* Shared town and combat HUD. Keep the skill buttons available while inspecting a building. */
+.classic {
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+}
+.premise {
+  color: #fff4c4;
+  font-size: clamp(15px, 1.3vw, 21px);
+  font-weight: 800;
+  text-shadow:
+    0 2px 5px #071626,
+    0 2px 12px #041224;
+  letter-spacing: 0.05em;
+}
+.title-box {
+  gap: clamp(12px, 2.4vh, 26px);
+}
+.camp-tip,
+.camp-recap {
+  font-size: 14px;
+  line-height: 1.6;
+  color: #ffe2a6;
+  text-align: center;
+}
+#supplies,
+#stronghold,
+#camp-tools,
+#camp-dock,
+#troop-list,
+#placement {
+  position: absolute;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 700;
+  color: #f7f6dc;
+}
+#supplies,
+#stronghold,
+#camp-tools,
+#placement:not(:empty),
+#camp-dock:not(:empty) {
+  background: linear-gradient(145deg, #173c4ef5, #0b2336f7 65%);
+  box-shadow:
+    inset 0 0 0 2px #05142055,
+    0 4px 8px #01202f38;
+  border: 1px solid #d9bc76b8;
+  border-radius: 13px;
+}
+#supplies,
+#camp-tools,
+#placement,
+.camp-row,
+.camp-head,
+.price,
+#troop-list,
+.units,
+.move-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+#supplies {
+  top: calc(var(--top) + 79px);
+  left: var(--pad);
+  padding: 4px 10px 4px 5px;
+  gap: 9px;
+}
+#supplies span {
+  color: #ffe692;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+#supplies small {
+  padding-left: 4px;
+  border-left: 1px solid #ffebac66;
+}
+#squad {
+  top: calc(var(--top) + 121px);
+}
+#stronghold {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  right: var(--pad);
+  top: calc(var(--top) + 174px);
+  width: 162px;
+  padding: 5px;
+}
+#stronghold button {
+  width: 100%;
+  gap: 6px;
+  font-size: 13px;
+}
+#stronghold button div {
+  flex: 1;
+  min-width: 0;
+}
+#stronghold button b {
+  display: flex;
+  justify-content: space-between;
+  gap: 2px;
+}
+#stronghold b {
+  display: block;
+  margin-bottom: 4px;
+}
+#stronghold .meter {
+  height: 8px;
+}
+#stronghold .next-raid {
+  color: #ffd386;
+  font-size: 12px;
+  border-top: 1px solid #c8cfac50;
+  padding: 4px 0 0;
+  margin-top: 3px;
+}
+#camp-tools {
+  bottom: var(--bottom);
+  left: var(--pad);
+  padding: 5px;
+  gap: 4px;
+  z-index: 3;
+}
+#camp-tools button,
+#camp-dock button,
+#placement button,
+.unit {
+  background: linear-gradient(#29566a, #14354c);
+  border: 1px solid #6d97a9a6;
+  border-radius: 9px;
+  min-height: 35px;
+  font-weight: 700;
+  padding: 5px 8px;
+  gap: 3px;
+}
+#camp-tools button {
+  width: 61px;
+  min-height: 68px;
+  padding: 3px;
+  flex-direction: column;
+}
+#camp-tools button:nth-child(-n + 2) {
+  border-color: #f2c36f;
+  background: linear-gradient(#79522c, #49311e);
+  color: #fff0c9;
+}
+#camp-tools button.chosen,
+#camp-dock .chosen,
+.unit.chosen,
+#camp-dock .raise,
+#placement button {
+  background: linear-gradient(#ffe6a1, #efaf4e);
+  border-color: #ffeda9;
+  color: #492d18;
+  box-shadow: 0 1px 4px #ffcf6f35;
+}
+#camp-dock .chosen small,
+#camp-dock .raise small {
+  color: #6a4425;
+}
+#squad-pets {
+  left: auto;
+  right: var(--pad);
+}
+#troop-list {
+  bottom: calc(var(--bottom) + 89px);
+  left: var(--pad);
+  gap: 5px;
+  z-index: 2;
+}
+.unit {
+  position: relative;
+  flex-direction: column;
+  min-width: 39px;
+  padding: 2px;
+}
+.unit.resting {
+  filter: grayscale(1);
+}
+.unit em {
+  position: absolute;
+  right: -4px;
+  top: -5px;
+  border-radius: 50%;
+  width: 17px;
+  height: 17px;
+  line-height: 16px;
+  color: #452a15;
+  background: #ffd768;
+  border: 1px solid #9a5827;
+  font-size: 16px;
+}
+#camp-dock,
+#placement {
+  pointer-events: auto;
+}
+#camp-dock:not(:empty) {
+  width: 346px;
+  padding: 11px;
+  left: var(--pad);
+  bottom: calc(var(--bottom) + 90px);
+  white-space: normal;
+  z-index: 4;
+  max-height: calc(100% - 155px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.has-soldiers #camp-dock:not(:empty) {
+  bottom: calc(var(--bottom) + 138px);
+  max-height: calc(100% - 205px);
+}
+#camp-dock p {
+  line-height: 1.5;
+  color: #c9dce8;
+  font-size: 13px;
+  font-weight: 500;
+  margin: 6px 0 2px;
+}
+.camp-head {
+  gap: 8px;
+  border-bottom: 1px solid #abcad448;
+  padding: 0 0 7px;
+  margin-bottom: 7px;
+}
+.camp-head > div {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 9px;
+}
+.camp-head b {
+  width: 100%;
+  font-size: 15px;
+  color: #ffe294;
+  line-height: 1.2;
+}
+.camp-head .meter {
+  height: 7px;
+  flex: 1;
+}
+#camp-dock .dock-x {
+  margin-left: auto;
+  background: #091d31a3;
+  width: 32px;
+  padding: 3px;
+  border-radius: 50%;
+}
+.catalog {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+}
+#camp-dock .design {
+  justify-content: flex-start;
+  text-align: left;
+  padding: 5px 3px;
+}
+.design small,
+.train small {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 2px;
+}
+.price {
+  font-size: 12px;
+  gap: 1px;
+}
+.price.low {
+  color: #ff9586;
+}
+.raise .price.low {
+  color: #af331e;
+}
+.camp-row {
+  margin-top: 7px;
+  flex-wrap: wrap;
+}
+.camp-row button {
+  flex: 1;
+}
+.prices button {
+  flex-direction: column;
+}
+#camp-dock .train {
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 0 3px;
+  min-width: 27%;
+}
+.train small {
+  width: 100%;
+  justify-content: center;
+}
+#camp-dock .queue {
+  font-size: 12px;
+  gap: 4px;
+  color: #ffe19a;
+}
+#camp-dock .queue button {
+  flex: none;
+  min-height: 30px;
+  padding: 4px 6px;
+}
+#camp-dock .salvage {
+  background: #422d30;
+  color: #ffb99a;
+  border-color: #aa6d57a3;
+}
+#camp-dock .fix {
+  background: #18514c;
+  color: #a2ffe1;
+}
+#camp-dock .actions button {
+  font-size: 13px;
+}
+.units {
+  margin: 8px 0;
+  flex-wrap: wrap;
+}
+.units button.chosen em {
+  display: none;
+}
+.orders small {
+  flex: 1;
+  text-align: center;
+}
+.move-row {
+  margin: 7px 0;
+  line-height: 1.3;
+  min-height: 37px;
+}
+.move-row > div {
+  flex: 1;
+}
+.move-row small {
+  font-size: 11px;
+  display: block;
+}
+#placement {
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(var(--bottom) + 124px);
+  z-index: 4;
+}
+#placement:not(:empty) {
+  padding: 6px 8px 6px 12px;
+  gap: 8px;
+}
+#placement b {
+  color: var(--gold);
+}
+#level {
+  z-index: 2;
+}
+#toast {
+  bottom: 33%;
+  font-size: 15px;
+}
+#hud.planning #hints,
+#hud.inspecting #hints {
+  display: none;
+}
+#hud.planning #level,
+#hud.inspecting #level {
+  left: auto;
+  right: var(--pad);
+  transform: none;
+  max-width: min(55vw, 610px);
+}
+#hud.planning #level:not(:empty) {
+  bottom: calc(var(--bottom) + 190px);
+}
+#hud.inspecting #squad {
+  opacity: 0.78;
+}
+@media (max-width: 1120px), (max-height: 715px) {
+  #camp-tools button {
+    width: 51px;
+    min-height: 56px;
+    font-size: 13px;
+  }
+  #camp-tools .sprite {
+    width: 31px !important;
+    height: 31px !important;
+  }
+  #controls {
+    left: 60%;
+  }
+  #squad-pets {
+    max-width: 158px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+  #squad-pets {
+    bottom: var(--bottom);
+  }
+  #stronghold {
+    width: 143px;
+    top: calc(var(--top) + 153px);
+  }
+  #supplies {
+    top: calc(var(--top) + 69px);
+  }
+  #squad {
+    top: calc(var(--top) + 110px);
+  }
+  #troop-list {
+    bottom: calc(var(--bottom) + 80px);
+  }
+  #camp-dock:not(:empty) {
+    bottom: calc(var(--bottom) + 80px);
+  }
+}
+@media (min-width: 761px) and (max-width: 970px) and (pointer: fine) {
+  #controls {
+    left: auto;
+    right: var(--pad);
+    transform: none;
+  }
+  #squad-pets {
+    top: calc(var(--top) + 240px);
+    bottom: auto;
+  }
+  #level:not(:empty) {
+    left: auto;
+    right: var(--pad);
+    transform: none;
+    max-width: 55vw;
+  }
+  #camp-dock:not(:empty) {
+    width: min(342px, 41vw);
+  }
+  .blessing {
+    padding: 5px;
+  }
+  .blessing .sprite {
+    display: none;
+  }
+}
+@media (pointer: coarse), (max-width: 760px) {
+  #controls {
+    left: auto;
+    right: var(--pad);
+    transform: none;
+  }
+  #camp-tools {
+    bottom: calc(var(--bottom) + 145px);
+  }
+  #troop-list {
+    bottom: calc(var(--bottom) + 222px);
+  }
+  #camp-dock:not(:empty),
+  .has-soldiers #camp-dock:not(:empty) {
+    bottom: calc(var(--bottom) + 220px);
+    max-height: calc(100% - 280px);
+  }
+  .inspecting #troop-list {
+    display: none;
+  }
+  #squad-pets {
+    top: calc(var(--top) + 255px);
+    bottom: auto;
+    left: auto;
+    right: var(--pad);
+  }
+  #placement {
+    bottom: calc(var(--bottom) + 228px);
+  }
+}
+@media (max-width: 760px), (max-height: 530px) {
+  #supplies {
+    top: calc(var(--top) + 53px);
+    gap: 5px;
+    font-size: 12px;
+  }
+  #supplies .sprite {
+    width: 19px !important;
+    height: 19px !important;
+  }
+  #supplies small {
+    display: none;
+  }
+  #squad {
+    top: calc(var(--top) + 91px);
+  }
+  #stronghold {
+    top: calc(var(--top) + 107px);
+    width: 119px;
+    border-radius: 9px;
+  }
+  #stronghold button {
+    font-size: 11px;
+    gap: 3px;
+  }
+  #stronghold .sprite {
+    width: 22px !important;
+    height: 22px !important;
+  }
+  #stronghold .next-raid {
+    font-size: 11px;
+    min-height: 25px;
+  }
+  #squad-pets {
+    top: calc(var(--top) + 185px);
+    max-width: 130px;
+    flex-wrap: wrap;
+    justify-content: end;
+  }
+  #camp-tools {
+    gap: 4px;
+    padding: 4px;
+  }
+  #camp-tools button {
+    width: min(15.5vw, 58px);
+    min-height: 49px;
+    font-size: 12px;
+    padding: 2px;
+    gap: 0;
+  }
+  #camp-tools .sprite {
+    width: 27px !important;
+    height: 27px !important;
+  }
+  #troop-list {
+    gap: 4px;
+    max-width: 96vw;
+  }
+  #troop-list button {
+    min-width: 34px;
+  }
+  #camp-dock:not(:empty) {
+    font-size: 13px;
+    padding: 8px;
+    width: min(340px, 96vw);
+  }
+  #camp-dock .camp-row {
+    margin-top: 4px;
+  }
+  #camp-dock button {
+    min-height: 32px;
+  }
+  .camp-head {
+    margin-bottom: 5px;
+    padding-bottom: 5px;
+  }
+  .camp-head b {
+    font-size: 14px;
+  }
+  #placement:not(:empty) {
+    font-size: 13px;
+    gap: 4px;
+    padding: 3px 4px 3px 8px;
+  }
+  #placement .price {
+    font-size: 11px;
+  }
+  #placement .price .sprite {
+    width: 16px !important;
+    height: 16px !important;
+  }
+  #placement span:not(.price) {
+    font-size: 11px;
+  }
+  .how,
+  #toast {
+    font-size: 12px;
+    padding: 6px 16px;
+  }
+  .camp-recap {
+    font-size: 12px;
+  }
+}
+@media (max-width: 760px) and (orientation: portrait) {
+  .title-box {
+    gap: min(2vh, 14px);
+  }
+  .premise {
+    font-size: 15px;
+  }
+  #corner .classic {
+    font-size: 13px;
+    min-height: 36px;
+    padding: 3px 8px;
+  }
+  #camp-tools,
+  #troop-list {
+    left: 50%;
+    transform: translateX(-50%);
+  }
+  #camp-tools {
+    bottom: var(--bottom);
+  }
+  #stick {
+    bottom: calc(var(--bottom) + 75px);
+  }
+  #controls {
+    bottom: calc(var(--bottom) + 67px);
+  }
+  #troop-list {
+    bottom: calc(var(--bottom) + 235px);
+  }
+  #camp-dock:not(:empty),
+  .has-soldiers #camp-dock:not(:empty) {
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: calc(var(--bottom) + 64px);
+    max-height: calc(100% - 188px);
+  }
+  #placement,
+  #hints,
+  #interaction,
+  #level {
+    bottom: calc(var(--bottom) + 238px);
+  }
+  .has-soldiers #interaction,
+  .has-soldiers #level {
+    bottom: calc(var(--bottom) + 277px);
+  }
+  #hud.planning #troop-list {
+    display: none;
+  }
+  #hud.inspecting #level,
+  #hud.planning #level {
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+    max-width: 96vw;
+  }
+  #interaction:not(:empty) ~ #level {
+    bottom: calc(var(--bottom) + 343px);
+  }
+  #toast {
+    bottom: auto;
+    top: 27%;
+  }
+  #telegraph {
+    top: 30%;
+  }
+}
+@media (max-height: 530px) and (orientation: landscape) {
+  .title-box {
+    gap: 6px;
+  }
+  .premise {
+    font-size: 13px;
+  }
+  #controls {
+    transform: scale(0.8);
+  }
+  #camp-tools {
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: var(--bottom);
+  }
+  #camp-tools button {
+    width: min(8vw, 55px);
+  }
+  #stronghold {
+    top: calc(var(--top) + 40px);
+    right: calc(114px + var(--pad));
+  }
+  @media (max-width: 745px) {
+    #stronghold {
+      top: calc(var(--top) + 120px);
+      right: var(--pad);
+    }
+    #stronghold .sprite {
+      display: none;
+    }
+    #stronghold button,
+    .next-raid {
+      min-height: 0;
+      padding: 0;
+    }
+  }
+  #troop-list {
+    bottom: calc(var(--bottom) + 66px);
+    left: 45%;
+    transform: translateX(-50%);
+  }
+  #troop-list .sprite {
+    width: 25px !important;
+    height: 25px !important;
+  }
+  #troop-list button {
+    min-width: 31px;
+  }
+  #camp-dock:not(:empty),
+  .has-soldiers #camp-dock:not(:empty) {
+    bottom: var(--bottom);
+    max-height: calc(100% - 84px);
+    left: var(--pad);
+  }
+  .inspecting #camp-tools,
+  .inspecting #stick,
+  .planning #troop-list {
+    visibility: hidden;
+  }
+  #placement {
+    bottom: calc(var(--bottom) + 68px);
+  }
+  #hints,
+  #interaction,
+  #level {
+    bottom: calc(var(--bottom) + 70px);
+  }
+  .has-soldiers #level {
+    bottom: calc(var(--bottom) + 112px);
+  }
+  #hud.inspecting #level,
+  #hud.planning #level {
+    max-width: 43vw;
+  }
+  #hud.inspecting #level {
+    bottom: calc(var(--bottom) + 146px);
+  }
+  #hud.planning #level:not(:empty) {
+    bottom: calc(var(--bottom) + 129px);
+  }
+  #toast {
+    bottom: auto;
+    top: 30%;
+  }
+}
+@media (max-height: 370px) and (orientation: landscape) {
+  .premise {
+    display: none;
+  }
+  #camp-tools .sprite {
+    width: 22px !important;
+    height: 22px !important;
+  }
+  #camp-tools button {
+    min-height: 42px;
+  }
+}
+
+.branch {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 6px;
+  color: var(--gold);
+  font-size: 13px;
+}
+.branch small {
+  margin-left: auto;
+  color: #ffe3a8;
+  font-weight: 600;
+  font-size: 12px;
+}
+#camp-dock .branch button {
+  font-size: 12px;
+  min-height: 31px;
+  padding: 3px 6px;
+}
+@media (max-width: 370px), (max-height: 410px) {
+  #camp-dock .branch button {
+    padding: 2px 4px;
+  }
+  #camp-dock .branch .sprite {
+    display: none;
+  }
+  #camp-dock .branch small {
+    font-size: 11px;
+  }
+}
+@media (max-width: 365px) and (orientation: portrait) {
+  #timing .wave-text {
+    max-width: 82px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  #hints {
+    bottom: calc(var(--bottom) + 200px);
+  }
+  .has-soldiers #hints {
+    display: none;
+  }
+}
+
+/* A single horizontal skill row keeps evasion and movement at thumb height. */
+@media (max-width: 760px) and (orientation: portrait) {
+  #hud:is(.inspecting, .planning) #controls {
+    visibility: visible;
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    width: auto;
+    height: 51px;
+    bottom: calc(var(--bottom) + 65px);
+    right: calc(var(--pad) + 5px);
+    transform: none;
+    gap: clamp(6px, 3vw, 16px);
+  }
+  #hud:is(.inspecting, .planning) #controls .skill {
+    position: relative;
+    bottom: auto;
+    right: auto;
+    --orb: min(13vw, 50px);
+  }
+  #hud:is(.inspecting, .planning) #controls .sprite {
+    width: 31px !important;
+    height: 31px !important;
+  }
+  #hud:is(.inspecting, .planning) #controls .s3 svg {
+    width: 26px;
+    height: 26px;
+  }
+  #hud:is(.inspecting, .planning) #controls em {
+    font-size: 14px;
+  }
+  #hud:is(.inspecting, .planning) #stick {
+    visibility: visible;
+    width: 53px;
+    height: 53px;
+    bottom: calc(var(--bottom) + 64px);
+    left: var(--pad);
+  }
+  #hud:is(.inspecting, .planning) #stick i {
+    width: 29px;
+    height: 29px;
+  }
+  #hud.inspecting #camp-dock:not(:empty),
+  #hud.planning #placement {
+    bottom: calc(var(--bottom) + 121px);
+    max-height: calc(100% - 230px);
+  }
+  #hud.inspecting #level:not(:empty),
+  #hud.inspecting #interaction {
+    bottom: calc(var(--bottom) + 383px);
+  }
+  #hud.planning #level:not(:empty) {
+    bottom: calc(var(--bottom) + 174px);
+  }
+}
+@media (max-width: 760px) and (orientation: portrait) and (max-height: 750px) {
+  #hud.inspecting #camp-dock:not(:empty) {
+    padding: 6px;
+  }
+  #hud.inspecting #camp-dock .camp-head {
+    padding: 0;
+    border: 0;
+    margin-bottom: 3px;
+  }
+  #hud.inspecting #camp-dock p {
+    margin-top: 2px;
+  }
+  #hud.inspecting #camp-dock .move-row {
+    min-height: 32px;
+    margin: 3px 0;
+  }
+  #hud.inspecting #camp-dock .camp-head b {
+    font-size: 12px;
+  }
+  #hud.inspecting #camp-dock button {
+    padding: 4px 6px;
+  }
+  #hud.inspecting #level:not(:empty) {
+    bottom: auto;
+    top: calc(var(--top) + 96px);
+  }
+  #toast {
+    top: auto;
+    bottom: calc(var(--bottom) + 181px);
+  }
+  #game:has(#hud.inspecting) #toast {
+    top: 21%;
+    bottom: auto;
+  }
+}
+
+/* During placement, small screens can put a valid tile behind the raid button.
+   Let taps reach the world until the player places or cancels the blueprint. */
+@media (max-width: 760px), (max-height: 530px) {
+  #hud.planning :is(#stronghold, #radar, #squad) {
+    opacity: 0.19;
+    pointer-events: none;
+  }
+  #hud.planning :is(#stronghold, #squad) button {
+    pointer-events: none;
+  }
+}

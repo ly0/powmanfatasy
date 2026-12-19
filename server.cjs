@@ -24,6 +24,7 @@ for (const file of [
   'town.html',
   'game.css',
   'battle/main.css',
+  'battle/camp.css',
   ...['js', 'battle', 'assets'].flatMap((dir) =>
     fs
       .readdirSync(path.join(__dirname, dir))
@@ -271,7 +272,7 @@ if (require.main === module) {
   });
   server.web.listen(port, host, () => {
     const ips = lan && host === '0.0.0.0' ? ['127.0.0.1', ...lanAddresses()] : [host];
-    for (const ip of ips) console.log('风铃镇 · 魔潮之夜  http://' + ip + ':' + server.web.address().port);
+    for (const ip of ips) console.log('风铃镇 · 魔潮守城  http://' + ip + ':' + server.web.address().port);
   });
   for (const signal of ['SIGTERM', 'SIGINT']) process.once(signal, () => server.stop());
 }

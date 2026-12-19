@@ -131,7 +131,9 @@ class Rooms {
     if (!room.game || c.round !== room.round || !Number.isSafeInteger(c.seq) || c.seq <= ws.sequence) return;
     ws.sequence = c.seq;
     // Direct attacks can finish the round between two timer ticks.
-    if (room.game.input(member.id, c) && room.game.s.result !== 'run') this.state(room);
+    const ok = room.game.input(member.id, c);
+    if (ok && room.game.s.result !== 'run') this.state(room);
+    if (!ok && room.game.reason) fail(ws, room.game.reason);
   }
   listen(ws) {
     ws.alive = true;

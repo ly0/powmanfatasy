@@ -48,6 +48,186 @@ async function open(t, phone = false, url = file) {
   return { page, wait, player, btn, act, ready };
 }
 
+async function screenPoint(page, x, y) {
+  return page.evaluate(
+    ([x, y]) => {
+      const { board } = Bell.app;
+      return [
+        innerWidth / 2 + (Bell.HOME.x + x - board.cam.x) * board.scale,
+        innerHeight / 2 + (Bell.HOME.y + y - board.cam.y) * board.scale,
+      ];
+    },
+    [x, y]
+  );
+}
+
+async function place(page, kind, x, y, phone = false) {
+  const hotbar = page.locator('#camp-tools [data-ui="camp/plan/' + kind + '"]');
+  const at = await screenPoint(page, x, y);
+  if (phone) {
+    await hotbar.tap();
+    await page.touchscreen.tap(...at);
+  } else {
+    await hotbar.click();
+    await page.mouse.click(...at);
+  }
+  await page.waitForFunction(
+    (k) => Bell.app.s.buildings.some((b) => b.kind === k && b.owner === Bell.app.me),
+    kind
+  );
+}
+
+for (const phone of [false, true]) {
+  test(
+    (phone ? '触屏' : '鼠标') + '开酒店调价、从兵营出兵、点地图上的剑士学习和施法、指挥驻守、采集及读档',
+    async (t) => {
+      const { page, act, wait, player, ready } = await open(t, phone);
+      await act('solo');
+      await place(page, 'hotel', -216, 0, phone);
+      await act('camp/price/0');
+      await act('camp/civ/2');
+      await act('camp/upgrade');
+      await wait(() => Bell.app.s.buildings[1].rooms.length === 2);
+      await place(page, 'barracks', 216, 0, phone);
+      await act('camp/train/archer');
+      await wait(() => Bell.app.s.buildings[2].queue.length === 2);
+      const ticket = await page.evaluate(() => Bell.app.s.buildings[2].queue[1].id);
+      await act('camp/cancel/' + ticket);
+      await act('camp/train/archer');
+      await act('camp/close');
+      await act('camp/gather');
+      assert.equal((await player()).stats.gathered, 1);
+      if (!phone) {
+        await page.keyboard.press('b');
+        await act('camp/plan/wall');
+        const [x, y] = await screenPoint(page, -108, -108),
+          [end] = await screenPoint(page, 108, -108);
+        await page.mouse.move(x, y);
+        await page.mouse.down();
+        await page.mouse.move(end, y, { steps: 3 });
+        await page.mouse.up();
+        await page.keyboard.press('Escape');
+        assert.equal(
+          await page.evaluate(() => Bell.app.s.buildings.filter((b) => b.kind === 'wall').length),
+          4
+        );
+      }
+      await wait(() => Bell.app.s.troops.length === 1);
+      const at = await page.evaluate(() => {
+        const a = Bell.app,
+          u = a.s.troops[0];
+        return [
+          innerWidth / 2 + (u.x - a.board.cam.x) * a.board.scale,
+          innerHeight / 2 + (u.y - a.board.cam.y) * a.board.scale,
+        ];
+      });
+      if (phone) await page.touchscreen.tap(...at);
+      else await page.mouse.click(...at);
+      await wait(() => Bell.app.camp.id === Bell.app.s.troops[0].id);
+      await act('camp/auto');
+      await act('camp/teach/1');
+      await act('camp/use/1');
+      await act('camp/order/follow');
+      await act('camp/order/post');
+      const point = await screenPoint(page, 75, 179);
+      if (phone) await page.touchscreen.tap(...point);
+      else await page.mouse.click(...point);
+      await wait(() => Bell.app.s.troops[0].mode === 'post');
+      await act('camp/close');
+      assert.equal((await player()).stats.casts, 0);
+      await act('pause');
+      await page.reload();
+      await ready();
+      await act('continue');
+      await wait(() => Bell.app.s.troops.length === 2 && Bell.app.self().stats.income >= 33);
+      const state = await page.evaluate(() => Bell.app.s);
+      const [unit, archer] = state.troops;
+      assert.equal(state.buildings[1].rate, 0);
+      assert.equal(state.buildings[1].lv, 2);
+      assert.equal(state.buildings[1].civ, 2);
+      assert.equal(state.buildings[2].queue.length, 0);
+      assert.equal(unit.mode, 'post');
+      assert.equal(unit.casts, 1);
+      assert.deepEqual(unit.skills, [0, 1]);
+      assert.equal(archer.kind, 'archer');
+      assert.deepEqual(archer.skills, [0, 0]);
+      assert.equal(Object.keys(state.cut).length, 1);
+      await act('camp/roster');
+      await act('camp/group/follow');
+      await wait(() => Bell.app.s.troops.every((u) => u.mode === 'follow'));
+    }
+  );
+}
+
+test('小屏从酒店切到兵营，贴近城防按钮的落点不会触发二次点击', async (t) => {
+  const { page, act, wait } = await open(t, true);
+  for (const [width, height] of [
+    [360, 640],
+    [320, 568],
+  ]) {
+    await page.setViewportSize({ width, height });
+    if (width === 360) await act('solo');
+    else {
+      await act('pause');
+      await act('quit');
+      await act('exitRoom');
+      await act('solo');
+    }
+    await place(page, 'hotel', -216, 0, true);
+    await act('camp/price/0');
+    await page.waitForTimeout(300);
+    await act('camp/plan/barracks');
+    const rect = await page.locator('#stronghold .next-raid').boundingBox();
+    const x = rect.x + rect.width / 2,
+      y = rect.y + rect.height / 2;
+    assert.equal(await page.evaluate(([x, y]) => document.elementFromPoint(x, y).id, [x, y]), 'arena');
+    await page.touchscreen.tap(x, y);
+    await wait(() => Bell.app.s.buildings[2]?.kind === 'barracks');
+    await act('camp/train/archer');
+    await wait(() => Bell.app.s.buildings[2].queue.length === 2);
+    assert.ok(!(await page.evaluate(() => Bell.app.self().recall)));
+    await act('camp/close');
+  }
+});
+
+test('触屏放置工坊、制作药剂，管理面板上仍能施放英雄技能', async (t) => {
+  const { page, act, wait, player } = await open(t, true);
+  await act('solo');
+  await act('camp/plans');
+  await act('camp/plan/mill');
+  await page.touchscreen.tap(...(await screenPoint(page, -144, 144)));
+  await act('camp/craft/tonic');
+  assert.deepEqual((await player()).tonics, [25]);
+  assert.equal((await player()).bag.gold, 330 - 80 - 32);
+  await act('cast/0');
+  await wait(() => Bell.app.self().stats.casts === 1);
+  assert.equal(await page.locator('#camp-dock').isVisible(), true);
+  await act('camp/upgrade');
+  await act('camp/craft/tonic');
+  assert.deepEqual((await player()).tonics, [25, 30]);
+  await act('camp/close');
+});
+test('点远处的树自动走近采集，手动移动可打断，回城键恢复出生位置', async (t) => {
+  const { page, act, wait, player } = await open(t);
+  await act('solo');
+  const p = await player();
+  const tree = await screenPoint(page, -396, 36);
+  await page.mouse.click(...tree);
+  await wait(() => !!Bell.app.camp.walk);
+  await page.keyboard.down('s');
+  await wait(() => Bell.app.camp.walk === null);
+  await page.keyboard.up('s');
+  assert.equal((await player()).stats.gathered, 0);
+  await page.mouse.click(...(await screenPoint(page, -396, 36)));
+  await wait(() => Bell.app.self().stats.gathered === 1);
+  assert.equal((await player()).bag.wood, p.bag.wood + 24);
+  assert.equal((await player()).stats.casts, 0);
+  assert.ok((await player()).x < p.x - 100);
+  await page.keyboard.press('h');
+  assert.equal((await player()).x, p.x);
+  assert.equal((await player()).y, p.y);
+});
+
 test('单机选人、键鼠移动和施法、闪避、三选一、暂停、刷新接续与结算', async (t) => {
   const { page, player, act, wait, ready } = await open(t);
   for (const [i, hero] of ['lotus', 'ice', 'rifle'].entries()) {
@@ -90,6 +270,7 @@ test('单机选人、键鼠移动和施法、闪避、三选一、暂停、刷�
       p = a.player(1);
     a.s.mobs = [];
     a.spawnAt = 1e6;
+    a.s.buildings[0].atk = 1e6;
     p.atk = 1e6;
     p.cd[0] = 0;
     const boss = a.spawn(11, { x: p.x + 112, y: p.y });
@@ -178,7 +359,18 @@ test('手机触控移动与拖动施法同时生效，竖屏、横屏控件可�
       const rect = (selector) => document.querySelector(selector).getBoundingClientRect();
       const timer = rect('.wave'),
         hp = rect('#health');
-      const ok = ['#stick', '.s0', '.s1', '.s2', '.s3', '#health', '.wave'].every((selector) => {
+      const ok = [
+        '#stick',
+        '.s0',
+        '.s1',
+        '.s2',
+        '.s3',
+        '#health',
+        '.wave',
+        '#camp-tools',
+        '#stronghold .next-raid',
+        '#supplies',
+      ].every((selector) => {
         const b = rect(selector);
         return (
           b.width > 0 && b.x >= -1 && b.right <= innerWidth + 1 && b.top >= -1 && b.bottom <= innerHeight + 1
@@ -244,12 +436,23 @@ test('电脑建房，解码二维码，手机用邀请链接加入、更换英�
   await b.act('aid/1');
   await a.wait(() => Bell.app.s.players[1].stats.heals > 0);
   assert.equal(await b.page.evaluate(() => Bell.app.s.zones.find((z) => z.kind === 'grace').buddy), 1);
+  await place(a.page, 'hotel', -216, 0);
+  await a.act('camp/price/2');
+  await a.act('camp/close');
+  await place(b.page, 'barracks', 216, 0, true);
+  await b.act('camp/train/wizard');
+  await b.act('camp/close');
+  await a.wait(() => Bell.app.s.troops[0]?.owner === 2);
+  await b.page.locator('#troop-list .unit').first().tap();
+  await b.act('camp/teach/0');
+  await a.wait(() => Bell.app.s.troops[0].skills[0] === 1);
   const previous = await a.page.evaluate(() => Bell.app.s.t);
   await b.page.reload();
   await b.ready();
   await b.wait(() => Bell.app.s?.players[1].hero === 'angel');
   assert.equal((await b.player()).stats.casts, 1);
   assert.ok((await b.page.evaluate(() => Bell.app.s.t)) >= previous);
+  await b.wait(() => Bell.app.s.buildings[1].rate === 2 && Bell.app.s.troops[0].skills[0] === 1);
   const round = host.parties.rooms.get(code).game;
   round.hurt(round.player(2), 1e4);
   await b.wait(() => Bell.app.self().hp === 0);
@@ -257,7 +460,15 @@ test('电脑建房，解码二维码，手机用邀请链接加入、更换英�
   await a.wait(() => Bell.app.s.marks[0]?.help && Bell.app.s.marks[0].by === 2);
   await a.wait(() => Bell.app.self().stats.rescues === 1);
   await b.wait(() => Bell.app.self().hp > 0 && !Bell.app.s.marks.length);
+  // Isolate a manual finishing hit. Automatic garrison fire and active fields
+  // can otherwise kill this one-HP fixture before the browser clicks.
   for (const p of round.s.players) p.atk = 1e6;
+  for (const b of round.s.buildings) b.atk = 1e6;
+  for (const u of round.s.troops) {
+    u.atk = 1e6;
+    u.auto = false;
+  }
+  round.s.zones = [];
   round.s.mobs = [];
   round.spawnAt = 1e6;
   const boss = round.spawn(11, { x: round.player(1).x + 80, y: round.player(1).y });

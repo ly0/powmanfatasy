@@ -138,7 +138,12 @@
       );
       fill(
         '#corner',
-        btn('guide', glyph('help') + '玩法', 'link') + this.soundButton() + mini('full', 'full', '全屏')
+        '<a class="link classic" href="' +
+          (globalThis.valleyAssets ? '风铃镇-城镇版.html' : 'town.html') +
+          '">经典城镇</a>' +
+          btn('guide', glyph('help') + '玩法', 'link') +
+          this.soundButton() +
+          mini('full', 'full', '全屏')
       );
       const best = a.best;
       fill(
@@ -302,6 +307,19 @@
         '<small>野外伙伴</small></div></div>' +
         '<div class="score-row titles"><b>英雄</b><span>伤害</span><span>治疗</span><span>格挡</span><span>救援</span></div>' +
         rows +
+        '<div class="camp-recap">城心 ' +
+        s.buildings[0].hp +
+        ' / ' +
+        s.buildings[0].max +
+        '　攻城 ' +
+        s.raids +
+        ' 次<br>经营分红 ' +
+        a.self().stats.income +
+        '　出兵 ' +
+        a.self().stats.trained +
+        '　城防伤害 ' +
+        compact(a.self().stats.army) +
+        '</div>' +
         '<p>' +
         s.why +
         '</p><div class="duo">' +
@@ -353,7 +371,7 @@
           body = this.party();
           break;
         case 'lobby':
-          title = '合作生存 · ' + a.room.players.length + '/4';
+          title = '合作守城 · ' + a.room.players.length + '/4';
           body = this.lobby();
           canClose = false;
           break;
@@ -382,11 +400,14 @@
             btn('solo', '单人开战', 'primary');
           break;
         case 'guide':
-          title = '魔潮生存指南';
+          title = '合作守城指南';
           iconKey = 'book';
           body =
-            '<ul class="guide"><li><b>生存 20 分钟</b>　自动普攻，升级时三选一。第 20 分钟魔龙现身，须在两分钟内击败它。</li>' +
-            '<li><b>电脑</b>　WASD 或方向键走位。鼠标左键或 Q 放第一招，右键或 E 放第二招，R 放大招。空格闪避，数字 1–3 升级。</li>' +
+            '<ul class="guide"><li><b>守住风铃城</b>　白天建设，入夜增援。20 分钟魔龙攻城，两分钟内击败它，城心受损可修理。</li>' +
+            '<li><b>经营</b>　点酒店，再点草地开张。客人自动入住，房价影响收入和附近回血。点建筑升级、修理。酒店、兵营、箭塔和城心升 2 级时可各选一种文明。</li>' +
+            '<li><b>带兵</b>　首座兵营 4 秒出剑士。点士兵学技能，可让他跟随、守城或指定目标。点部队管理全军。</li>' +
+            '<li><b>野外建设</b>　点树或矿石自动走近采集，按 F 采集最近的资源。按 B 建造，拖动可连建墙或栈道。工坊自动产料，H 回城。</li>' +
+            '<li><b>电脑</b>　WASD 或方向键走位，自动普攻。鼠标左键或 Q 放第一招，右键或 E 放第二招，R 放大招。空格闪避，数字 1–3 升级。</li>' +
             '<li><b>触屏</b>　左手滑动走位，右手点技能自动选敌。拖动技能瞄准，松手施放。</li>' +
             '<li><b>野外</b>　跟随金色头像寻找伙伴，靠近后点招募或按 F。宝箱自动拾取，全队受益。</li>' +
             '<li><b>救援</b>　靠近倒地队友 2 秒即可扶起。全队倒地有两次复苏机会。联机按 G 在身边集结，也可以点小地图指定位置。倒地时发信号即为求救。</li></ul>' +
@@ -435,6 +456,7 @@
               : '') +
             skills(h) +
             this.build() +
+            '<p class="camp-tip">酒店赚金币 · 兵营出兵 · 点士兵学技能<br>点树石采集 · 点城心升级 · 点城防条回城</p>' +
             '<div class="pause-tools">' +
             this.soundButton() +
             mini('full', 'full', '全屏') +
@@ -648,16 +670,8 @@
               ? '<div class="revive-tip">正在救援 ' + esc(near.name) + bar(near.rescue / 2.2) + '</div>'
               : ''
       );
-      fill(
-        '#hints',
-        t <= 8 && !p.offer && s.level === 1
-          ? '<div class="how">' +
-              (a.touch || innerWidth <= 760
-                ? '左手移动 · 点技能自动瞄准 · 拖动技能指定方向'
-                : 'WASD 移动　鼠标左右键或 Q / E 放技能　R 大招　空格闪避') +
-              '</div>'
-          : ''
-      );
+      const tip = a.camp.hint();
+      fill('#hints', tip ? '<div class="how">' + tip + '</div>' : '');
       const o = p.offer;
       fill(
         '#level',
@@ -695,5 +709,5 @@
       }
     }
   }
-  Object.assign(Bell, { Interface, $, time, esc });
+  Object.assign(Bell, { Interface, $, time, esc, btn, fill, bar });
 })();

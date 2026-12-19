@@ -1,6 +1,6 @@
 'use strict';
 (() => {
-  const { W, H, images, draw, sprites, roster, heroArt, guests, beasts, clamp, distance } = Bell;
+  const { W, H, draw, sprites, roster, heroArt, guests, beasts, clamp, distance } = Bell;
   const TAU = Math.PI * 2;
   // The order matters most when the whole party fires on one enemy.
   const groundEffects = new Set([
@@ -228,6 +228,7 @@
       this.el = canvas;
       this.c = canvas.getContext('2d', { alpha: false });
       this.radar = radar.getContext('2d');
+      this.land = new Bell.Landscape();
       this.cam = { x: W / 2, y: H / 2 };
       this.fx = [];
       this.time = 0;
@@ -250,18 +251,14 @@
       this.hh = this.h / this.scale;
     }
     follow(p) {
-      // Near the edge, show more of the playable forest. Allow extra space
-      // below the hero on touch screens so the controls never cover them.
-      const floor = Math.min(this.hh / 2, H / 2);
-      const side = Math.min(this.ww / 2, W / 2);
-      const safe = Math.max(0, Math.min(this.hh * 0.44, 248 / this.scale) - (H - Bell.bounds.bottom));
-      return { x: clamp(p.x, side, W - side), y: clamp(p.y, floor, H - floor + safe) };
+      return { x: p.x, y: p.y + (this.camp?.lift || 0) / this.scale };
     }
     reset(p) {
       this.fx = [];
       this.shake = 0;
       this.positions.clear();
       this.cam = this.follow(p);
+      this.lastRadar = 0;
     }
     world(x, y) {
       return { x: (x - this.w / 2) / this.scale + this.cam.x, y: (y - this.h / 2) / this.scale + this.cam.y };
@@ -279,6 +276,7 @@
       const duration =
         {
           pop: 0.38,
+          loot: 1.15,
           cast: 0.76,
           heal: 0.79,
           damage: 0.61,
@@ -304,7 +302,7 @@
     smooth(s, dt) {
       const factor = 1 - Math.exp(-dt * 21),
         updated = new Map();
-      for (const item of [s.players, s.pets, s.mobs, s.shots]) {
+      for (const item of [s.players, s.pets, s.mobs, s.troops, s.shots]) {
         for (const a of item) {
           const old = this.positions.get(a.id),
             p = { ...a };
@@ -318,35 +316,8 @@
       this.positions = updated;
     }
     terrain(s) {
-      const { c, time: t, cam, ww, hh } = this;
-      c.fillStyle = '#041726';
-      c.fillRect(cam.x - ww / 2 - 15, cam.y - hh / 2 - 15, ww + 30, hh + 30);
-      c.imageSmoothingEnabled = false;
-      c.drawImage(images.glade, 0, 0, W, H);
-      if (cam.y + hh / 2 > H) {
-        c.save();
-        c.translate(0, H * 2);
-        c.scale(1, -1);
-        c.drawImage(images.glade, 0, 0, W, H);
-        c.fillStyle = '#05162ad8';
-        c.fillRect(0, 0, W, H);
-        c.restore();
-      }
-      c.imageSmoothingEnabled = true;
-      if (s.wave >= 8) {
-        c.fillStyle = s.final ? '#57082935' : '#41205f21';
-        c.fillRect(0, 0, W, H);
-      }
-      for (let i = 0; i < 170; i++) {
-        const x = (i * 919 + 57 * Math.sin(t * 0.5 + i * 2.33)) % W,
-          y = (i * 413 + 45 * Math.cos(t * 0.47 + i * 0.82)) % H;
-        if (!this.visible({ x, y }, 10)) continue;
-        const r = 1 + 1.4 * Math.sin(i + t * 2);
-        if (r > 0) {
-          glow(c, x, y, 7 * r, '#ffff7a');
-          circle(c, x, y, r, '#faff98');
-        }
-      }
+      const { c, time: t } = this;
+      this.land.paint(this, s);
       for (const d of s.drops) {
         if (!this.visible(d) || (d.until - s.t < 2 && Math.sin(t * 14) < 0)) continue;
         glow(
@@ -484,7 +455,10 @@
         r = e.r || 37;
       c.save();
       c.globalAlpha = clamp(1 - u ** 2, 0, 1);
-      if (['damage', 'hurt', 'heal', 'guard'].includes(type)) {
+      if (type === 'loot') {
+        draw(c, e.art, x - 22, y - 43 - 55 * k, 29);
+        label(c, x + 11, y - 50 - 55 * k, '+' + e.amount, '#ffe884', 21);
+      } else if (['damage', 'hurt', 'heal', 'guard'].includes(type)) {
         const text = type === 'hurt' ? '−' : type === 'damage' ? '' : '+';
         if (e.amount && (type !== 'guard' || e.amount > 28)) {
           label(
@@ -630,6 +604,7 @@
           this.pointer(m, art, color, '集结');
         }
       }
+      this.pointer(Bell.HOME, 'hall', '#8affcf', '回城');
       if (s.wild) this.pointer(s.wild, guests[s.wild.index].id, '#ffdf70', '招募');
       for (const m of s.mobs) if (m.index >= 8) this.pointer(actor(m), beasts[m.index].id, '#ff8974', '首领');
       for (const a of mates) {
@@ -641,20 +616,21 @@
       const c = this.radar,
         w = c.canvas.width,
         h = c.canvas.height;
-      c.clearRect(0, 0, w, h);
-      c.globalAlpha = 0.78;
-      c.drawImage(images.glade, 0, 0, w, h);
-      c.globalAlpha = 1;
+      const { x, y } = Bell.mapWindow(s.players.find((p) => p.id === me));
+      this.land.map(c, s, x, y, w, h);
       const blip = (p, r, color, stroke = '#051420') =>
-        circle(c, (p.x * w) / W, (p.y * h) / H, r, color, stroke, 2);
+        circle(c, ((p.x - x) * w) / W, ((p.y - y) * h) / H, r, color, stroke, 2);
       c.strokeStyle = '#bce8df77';
       c.lineWidth = 1.8;
       c.strokeRect(
-        ((this.cam.x - this.ww / 2) * w) / W,
-        ((this.cam.y - this.hh / 2) * h) / H,
+        ((this.cam.x - x - this.ww / 2) * w) / W,
+        ((this.cam.y - y - this.hh / 2) * h) / H,
         (this.ww * w) / W,
         (this.hh * h) / H
       );
+      for (const p of s.buildings)
+        blip(p, p.kind === 'hall' ? 9 : p.span === 1 ? 2.4 : 5, p.kind === 'hall' ? '#ffdb69' : '#f7dabc');
+      for (const u of s.troops) if (u.hp) blip(u, 3, nameColor(u.owner));
       for (const p of s.mobs) blip(p, p.index >= 8 ? 9 : 3, p.index >= 8 ? '#ff583f' : '#ef8d78');
       for (const p of s.drops) if (p.kind === 'chest') blip(p, 5, '#ffb44f');
       for (const p of s.players)
@@ -663,7 +639,7 @@
       for (const m of s.marks) {
         const color = m.help ? '#ff8774' : '#ffe876';
         blip(m, 5, color);
-        circle(c, (m.x * w) / W, (m.y * h) / H, 9 + ((this.time * 18) % 12), null, color, 3);
+        circle(c, ((m.x - x) * w) / W, ((m.y - y) * h) / H, 9 + ((this.time * 18) % 12), null, color, 3);
       }
     }
     paint(s, me, dt, aim, net = false) {
@@ -672,7 +648,7 @@
       if (net) this.smooth(s, dt);
       const actor = (a) => (net ? this.positions.get(a.id) || a : a);
       const p = actor(s.players.find((x) => x.id === me));
-      const f = 1 - Math.exp(-dt * 12);
+      const f = distance(p, this.cam) > this.ww ? 1 : 1 - Math.exp(-dt * 12);
       const focus = this.follow(p);
       this.cam.x += (focus.x - this.cam.x) * f;
       this.cam.y += (focus.y - this.cam.y) * f;
@@ -715,6 +691,7 @@
           }
         }
       }
+      for (const u of s.troops) if (u.hp && this.visible(u)) this.land.soldier(this, actor(u), me, s);
       const deck = [...s.mobs, ...s.pets, ...s.players]
         .map(actor)
         .filter((a) => this.visible(a))
@@ -726,11 +703,12 @@
       for (const e of this.fx) if (!e.ground) this.particle(e);
       for (const b of s.shots) if (b.start === undefined) hazard(c, actor(b), s.t);
       this.directions(s, me, actor);
+      this.land.preview(this, s, this.camp.a.self(), this.camp);
       if (this.lastRadar === 0 || this.time - this.lastRadar > 0.1) {
         this.map(s, me);
         this.lastRadar = this.time;
       }
     }
   }
-  Object.assign(Bell, { Board, nameColor });
+  Object.assign(Bell, { Board, nameColor, circle, label, spark, glow });
 })();

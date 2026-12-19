@@ -10,13 +10,79 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 function control() {
-  const { app: a, distance, roster, W, H } = Bell;
+  const { app: a, distance, roster, W, H, HOME, nearestNode, upgradeCost, shortfall, buildCheck } = Bell;
+  const sites = [
+    [['hotel', -216, 0]],
+    [['barracks', 216, 0]],
+    [
+      ['mill', -144, 144],
+      ['tower', -108, -108],
+    ],
+    [
+      ['tower', 108, 108],
+      ['wall', -36, -108],
+      ['wall', 36, -108],
+      ['wall', 108, -108],
+    ],
+  ];
+  let manageAt = 0;
+  function tend(s, p) {
+    const own = s.buildings.filter((b) => b.owner === p.id);
+    const camp = own.find((b) => b.kind === 'barracks');
+    const hotel = own.find((b) => b.kind === 'hotel');
+    const mill = own.find((b) => b.kind === 'mill');
+    if (s.t < 8) {
+      for (const [kind, x, y] of sites[p.id - 1]) {
+        const at = { x: HOME.x + x, y: HOME.y + y };
+        if (!buildCheck(s, p, kind, at)) a.command({ op: 'build', kind, ...at });
+      }
+      if (camp && camp.queue.length === 1 && camp.queue[0].free) {
+        for (const kind of ['archer', 'wizard']) a.command({ op: 'train', id: camp.id, kind });
+      }
+      if (hotel && hotel.rate === 1) a.command({ op: 'price', id: hotel.id, rate: 2 });
+      return;
+    }
+    for (const u of s.troops.filter((x) => x.owner === p.id)) {
+      if (u.points) {
+        const slot = u.skills[0] > u.skills[1] ? 1 : 0;
+        a.command({ op: 'teach', id: u.id, slot, level: u.skills[slot] });
+      }
+      if (u.kind === 'knight' && u.mode === 'guard') a.command({ op: 'order', id: u.id, mode: 'follow' });
+    }
+    if (mill && s.t > 12 && !p.tonics?.length && !shortfall(p, Bell.recipes.tonic))
+      a.command({ op: 'craft', id: mill.id, item: 'tonic' });
+    if (
+      mill &&
+      !(mill.patchAt > s.t) &&
+      s.buildings.some((b) => b.hp < b.max * 0.94 && distance(b, mill) < 415) &&
+      !shortfall(p, Bell.recipes.patch)
+    )
+      a.command({ op: 'craft', id: mill.id, item: 'patch' });
+    const node = nearestNode(s, p);
+    if (node && p.stats.gathered < 12) a.command({ op: 'harvest', x: node.x, y: node.y });
+    const hall = s.buildings[0];
+    const project = [hall, ...own].find((b) => b.lv < 3 && upgradeCost(b) && !shortfall(p, upgradeCost(b)));
+    if (s.t > 36 && project) {
+      const civ =
+        project.lv === 1 && Bell.branches[project.kind]
+          ? { hotel: 2, barracks: 0, hall: 1, tower: 2 }[project.kind]
+          : undefined;
+      a.command({ op: 'upgrade', id: project.id, level: project.lv, civ });
+    }
+    const hurt = [hall, ...own].find((b) => b.hp < b.max * 0.55 && distance(b, p) < 550);
+    if (hurt) a.command({ op: 'repair', id: hurt.id });
+  }
   clearInterval(window.drive);
   window.drive = setInterval(() => {
     if (!a.s || a.layer || a.s.result !== 'run') return;
     const { s } = a,
       p = a.self();
     if (!p.hp) return;
+    if (s.t >= manageAt) {
+      tend(s, p);
+      manageAt = s.t + 2;
+      if (a.camp.active()) a.camp.close();
+    }
     const boss = s.mobs.find((m) => m.boss);
     const origin = boss || { x: W / 2, y: H / 2 };
     const offset = p.id * 1.6 + s.t * 0.66;
@@ -35,7 +101,7 @@ function control() {
 }
 
 test(
-  '四个真实 Chrome 客户端，以正常时钟联机开局、招募、重连、击败首领与结算',
+  '四个真实 Chrome 客户端，以正常时钟联机建设、经营、出兵学技、招募、重连、击败首领与结算',
   { timeout: 26 * 60 * 1000 },
   async (t) => {
     const server = createServer({ file: ':memory:' });
@@ -108,7 +174,8 @@ test(
     let recovered = false,
       boss = false,
       first = false,
-      wild = false;
+      wild = false,
+      day = false;
     let lastTick = -1;
     for (;;) {
       await pages[0].waitForTimeout(5000);
@@ -125,6 +192,9 @@ test(
               s.result,
               s.wild?.index,
               s.mobs.find((m) => m.boss)?.index,
+              s.buildings[0].hp,
+              s.buildings.length,
+              s.troops.length,
             ];
           })
         )
@@ -137,6 +207,11 @@ test(
         await shot('touch', 1);
         first = true;
       }
+      if (!day && time > 123) {
+        await shot('day');
+        await shot('day-mobile', 1);
+        day = true;
+      }
       if (!wild && guest !== undefined) {
         await shot('wild');
         wild = true;
@@ -146,10 +221,27 @@ test(
         boss = elite;
       }
       if (!recovered && time > 70) {
+        await shot('village');
+        const evidence = await pages[0].evaluate(() => {
+          const { s } = Bell.app;
+          return {
+            potions: s.players[2].tonics?.length,
+            branches: s.buildings.map((b) => [b.kind, b.civ]),
+            trained: s.players[1].stats.trained,
+          };
+        });
+        console.log('经营、制造与文明', evidence);
+        assert.ok(evidence.potions && evidence.trained === 3);
+        assert.ok(evidence.branches.some(([kind, civ]) => kind === 'hall' && civ === 1));
         await pages[1].reload();
         await pages[1].waitForFunction(() => window.Bell?.app?.s?.t > 68);
         await pages[1].evaluate(control);
         assert.equal(await pages[1].evaluate(() => Bell.app.self().hero), 'angel');
+        assert.ok(
+          await pages[1].evaluate(() =>
+            Bell.app.s.troops.some((u) => u.owner === Bell.app.me && u.skills.some(Boolean))
+          )
+        );
         recovered = true;
       }
       if (time % 30 < 5.5 || result !== 'run')
@@ -159,6 +251,9 @@ test(
           kills,
           level,
           pet,
+          hall: states[0][8],
+          buildings: states[0][9],
+          troops: states[0][10],
           result,
           spread: Math.max(...states.map((s) => s[0])) - Math.min(...states.map((s) => s[0])),
         });
@@ -174,6 +269,8 @@ test(
             result: s.result,
             t: s.t,
             stats: s.players.map((p) => p.stats),
+            hall: s.buildings[0].hp,
+            troops: s.troops.map((u) => [u.kind, u.lv, u.casts]),
             pets: s.pets.length,
             bosses: s.bosses,
             level: s.level,
@@ -187,6 +284,8 @@ test(
     const f = finals[0];
     console.log(f);
     assert.equal(f.result, 'win');
+    assert.ok(f.hall > 0 && f.stats.every((x) => x.income > 0 && x.built > 0));
+    assert.ok(f.stats[1].trained >= 3 && f.troops.every((u) => u[2] > 0));
     assert.ok(f.t >= 1200 && f.t <= 1320);
     assert.ok(f.pets > 0 && recovered && f.stats.every((x) => x.casts > 0));
     assert.ok((Date.now() - begin) / 1000 >= f.t - 2);

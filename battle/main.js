@@ -44,6 +44,7 @@
       this.board = new Board($('#arena'), $('#radar'));
       this.party = new Party(this);
       this.ui = new Interface(this);
+      this.camp = this.board.camp = new Bell.CampUI(this);
       for (let i = 0; i < 17; i++) {
         const leaf = document.createElement('i');
         leaf.style.cssText =
@@ -89,7 +90,10 @@
         [{ id: 1, name: this.nick, hero: this.hero }],
         Math.floor(Math.random() * 4294967296)
       );
-      if (saved) Object.assign(this.local, saved);
+      if (saved) {
+        Object.assign(this.local, saved);
+        if (!this.local.s.buildings) this.local.initTown();
+      }
       this.s = this.local.s;
       this.enter();
       this.saveSolo();
@@ -101,6 +105,7 @@
       this.layer = '';
       this.ui.renderPop();
       this.stopTips();
+      this.camp.reset();
       this.board.reset(this.self());
       this.scored = false;
       this.ui.begin();
@@ -168,6 +173,13 @@
           this.sound.cue('banner');
           continue;
         }
+        if (e.type === 'notice') {
+          if (e.id === this.me) {
+            if (e.focus) this.camp.select(e.focus);
+            this.toast(e.text);
+          }
+          continue;
+        }
         if (e.type === 'learn') {
           if (e.id === this.me) {
             this.toast('习得 ' + Bell.blessings[e.key][0]);
@@ -209,7 +221,7 @@
       if (ok) {
         this.events(this.local.takeEvents());
         this.checkScore();
-      }
+      } else if (this.local.reason) this.toast(this.local.reason);
       return ok;
     }
     chooseHero(hero) {
@@ -240,6 +252,9 @@
         this.sound.cue('click');
       }
       switch (key) {
+        case 'camp':
+          this.camp.act(arg, card);
+          break;
         case 'solo':
           if (this.canResume) this.show('resume');
           else this.solo();
@@ -346,6 +361,13 @@
       const has = (a, b) => this.keys.has(a) || this.keys.has(b);
       const dx = Number(has('d', 'arrowright')) - Number(has('a', 'arrowleft'));
       const dy = Number(has('s', 'arrowdown')) - Number(has('w', 'arrowup'));
+      if (dx || dy || this.stick) this.camp.walk = null;
+      const t = this.camp.walk;
+      if (t) {
+        const p = this.self(),
+          d = Math.max(1, Bell.distance(t, p));
+        return { mx: (t.x - p.x) / d, my: (t.y - p.y) / d };
+      }
       return { mx: this.stick?.mx ?? dx, my: this.stick?.my ?? dy };
     }
     sendMove() {
@@ -357,7 +379,7 @@
     }
     stopMove() {
       this.keys.clear();
-      this.stick = this.drag = this.mouse = null;
+      this.stick = this.drag = this.mouse = this.camp.painting = this.camp.walk = null;
       $('#stick i').style.transform = '';
       this.sendMove();
     }
@@ -379,7 +401,7 @@
       if (key === 'escape') {
         if (this.drag) this.drag = null;
         else if (this.layer) this.close();
-        else if (this.s) this.show('pause');
+        else if (this.s && !this.camp.close()) this.show('pause');
         return;
       }
       if (this.layer || !this.s) return;
@@ -395,7 +417,14 @@
         this.cast(slot, slot === 3 ? null : this.mouseAim());
         return;
       }
-      if (key === 'f' && this.s.wild) this.command({ op: 'hire', id: this.s.wild.id });
+      if (key === 'f') {
+        if (this.s.wild && Bell.distance(this.self(), this.s.wild) < 155)
+          this.command({ op: 'hire', id: this.s.wild.id });
+        else this.camp.act('gather');
+      }
+      if (key === 'b') this.camp.act('plans');
+      if (key === 'h') this.camp.act('recall');
+      if (key === 'v') this.camp.act('roster');
       if (key === 'g') this.ping();
       const offer = this.self()?.offer;
       if (offer && ['1', '2', '3'].includes(key))
@@ -409,9 +438,10 @@
       if (e.target.id === 'radar') {
         e.preventDefault();
         const r = e.target.getBoundingClientRect();
+        const { x, y, w, h } = Bell.mapWindow(this.self());
         this.ping({
-          x: (Bell.W * (e.clientX - r.left)) / r.width,
-          y: (Bell.H * (e.clientY - r.top)) / r.height,
+          x: x + (w * (e.clientX - r.left)) / r.width,
+          y: y + (h * (e.clientY - r.top)) / r.height,
         });
         return;
       }
@@ -427,6 +457,7 @@
       }
       if (e.target !== this.board.el && !e.target.closest('#stick')) return;
       e.preventDefault();
+      if (e.target === this.board.el && this.camp.at(e)) return;
       if (e.pointerType === 'mouse') {
         this.cast(e.button === 2 ? 1 : 0, this.board.world(e.clientX, e.clientY));
         return;
@@ -480,10 +511,12 @@
         e.preventDefault();
         return;
       }
+      if (this.camp.painting?.id === e.pointerId) this.camp.extend(e);
       if (e.pointerType === 'mouse')
         this.mouse = e.target === this.board.el ? { x: e.clientX, y: e.clientY } : null;
     }
     pointerUp(e) {
+      if (this.camp.painting?.id === e.pointerId) this.camp.painting = null;
       if (this.drag?.id === e.pointerId) {
         if (e.type === 'pointerup') this.cast(this.drag.slot, this.dragAim());
         this.drag = null;
@@ -497,7 +530,20 @@
     bind() {
       addEventListener('resize', () => this.board.resize());
       for (const key of ['keydown', 'keyup']) addEventListener(key, (e) => this.key(e));
-      document.addEventListener('pointerdown', (e) => this.pointerDown(e), { passive: false });
+      // A tap that places a building can reveal a different control under the
+      // finger before click fires. Only activate the control originally pressed.
+      const pressed = new Map();
+      let lastPointer;
+      document.addEventListener(
+        'pointerdown',
+        (e) => {
+          lastPointer = e.pointerId;
+          pressed.set(e.pointerId, e.target.closest('[data-ui]')?.dataset.ui || '');
+          if (pressed.size > 16) pressed.delete(pressed.keys().next().value);
+          this.pointerDown(e);
+        },
+        { passive: false }
+      );
       document.addEventListener('pointermove', (e) => this.pointerMove(e), { passive: false });
       for (const k of ['pointerup', 'pointercancel']) document.addEventListener(k, (e) => this.pointerUp(e));
       document.addEventListener('contextmenu', (e) => {
@@ -505,6 +551,8 @@
       });
       document.addEventListener('click', (e) => {
         const button = e.target.closest('[data-ui]');
+        const id = e.pointerId ?? lastPointer;
+        if (e.detail && pressed.has(id) && pressed.get(id) !== (button?.dataset.ui || '')) return;
         if (button && !button.disabled && (!this.layer || button.closest('#pop'))) {
           if (button.matches('.skill') && e.detail > 0) return;
           this.act(button.dataset.ui);
@@ -558,6 +606,7 @@
         }
         if (now >= this.nextHUD) {
           this.ui.update();
+          this.camp.update();
           this.nextHUD = now + 70;
         }
         this.board.paint(this.s, this.me, paused ? 0 : dt, this.dragAim(), !!this.room);

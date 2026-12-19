@@ -93,15 +93,17 @@
           this.heal(p, p, p.max);
           p.energy = 100;
         }
-        const dragon = this.spawn(11, this.remote(alive[0], 305, 395));
+        this.rallyForDragon();
+        const dragon = this.spawn(11, this.remote(Bell.HOME, 315, 379));
         this.say('最终首领 · 蚀月魔龙', dragon, 'eclipse');
         this.spawnAt = s.t + 5;
       }
       while (this.nextBoss < elites.length && s.t >= elites[this.nextBoss][0]) {
         const index = elites[this.nextBoss++][1];
-        const monster = this.spawn(index, this.remote(this.pick(alive), 286, 417));
+        const monster = this.spawn(index, this.remote(Bell.HOME, 325, 435));
         this.say('首领出没 · ' + beasts[index].name, monster, beasts[index].id);
       }
+      this.raid();
       if (s.t < this.spawnAt) return;
       const others = s.players.length - 1;
       this.spawnAt = s.t + (s.final ? 5 : 1.81 - 0.052 * s.wave);
@@ -123,6 +125,7 @@
       if (m.boss) {
         s.bosses++;
         for (const u of s.players) {
+          Bell.credit(u, [55, 24, 16]);
           if (!u.hp) this.revive(u, p);
           else this.heal(p, u, 105);
           u.energy = Math.min(100, u.energy + 45);
@@ -230,18 +233,42 @@
         const m = mobs[i];
         if (!m.hp || m.stun > s.t || m.wait > s.t) continue;
         const forced = m.until > s.t && this.player(m.taunt);
-        const p = forced?.hp ? forced : closest(m, team);
+        const chase = closest(m, team);
+        const p = forced?.hp
+          ? forced
+          : m.boss && (!chase || distance(m, Bell.HOME) > 550 || distance(chase, Bell.HOME) > 620)
+            ? s.buildings[0]
+            : chase;
         if (!p) continue;
         const d = distance(m, p);
+        const step = m.speed * STEP * (m.slow > s.t ? 0.46 : 1);
+        const wall = !m.boss && this.wallHit(m, m.r);
+        if ((m.raid && !forced?.hp) || wall) {
+          m.face = Bell.HOME.x < m.x ? -1 : 1;
+          this.assault(m, step);
+          continue;
+        }
+        const guard = !m.boss && closest(m, s.troops, m.r + 31);
+        if (guard && !forced?.hp && distance(m, guard) < d) {
+          if (m.atk <= s.t) {
+            this.wound(guard, m.power);
+            this.fx('claw', guard, { color: '#ff674d' });
+            m.atk = s.t + 1.15;
+          }
+          continue;
+        }
         if (!m.boss && d > 1120) {
           Object.assign(m, this.remote(p, 490, 675));
           continue;
         }
-        const step = m.speed * STEP * (m.slow > s.t ? 0.46 : 1);
         m.face = p.x < m.x ? -1 : 1;
         const ranged = m.index === 3 || m.index === 4;
         const reach = ranged ? 370 : m.r + 19;
         if (d > reach) this.advance(m, p, step);
+        if (m.boss && !(m.bomb > s.t)) {
+          m.bomb = s.t + (m.index === 11 ? 9 : 13);
+          this.warn(m, Bell.HOME, 116, 2, Math.round(m.power * 1.6));
+        }
         if (m.atk <= s.t) {
           if (m.boss && d < 710) this.bossTurn(m, p);
           else if (m.index === 5 && d > 95 && d < 310) {
@@ -303,6 +330,7 @@
           const source = s.mobs.find((m) => m.id === b.from && m.hp);
           if (!source) return false;
           const end = { x: b.tx, y: b.ty };
+          this.strikeArea(b, end);
           const shield = s.players.find(
             (p) =>
               p.hp && p.brace > s.t && segment(p, b, end) < 126 && (b.x - p.x) * p.bx + (b.y - p.y) * p.by > 0
@@ -332,6 +360,7 @@
           if (!source?.hp || source.stun > s.t) return false;
           const dash = b.kind === 'charge',
             end = dash ? { x: b.tx, y: b.ty } : b;
+          this.strikeArea(b, dash ? end : null);
           for (const p of s.players)
             if (p.hp && (dash ? segment(p, b, end) : distance(p, b)) < b.r + 10) this.hurt(p, b.dmg, source);
           if (dash) Object.assign(source, end);
@@ -343,6 +372,16 @@
         b.y += b.vy * STEP;
         if (this.intercepted(b)) {
           this.fx('guard', b);
+          return false;
+        }
+        const wall = this.wallHit(b, b.r);
+        if (wall) {
+          this.breakBuilding(wall, b.dmg);
+          return false;
+        }
+        const soldier = closest(b, s.troops, b.r + 12);
+        if (soldier) {
+          this.wound(soldier, b.dmg);
           return false;
         }
         const target = closest(b, s.players, b.r + 16);

@@ -1,10 +1,11 @@
 {
   "name": "powmanfatasy",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
-  "description": "风铃镇 · 魔潮之夜，1–4 人联机合作生存",
+  "description": "风铃镇 · 魔潮守城，1–4 人采集建造、经营出兵与合作生存",
   "scripts": {
     "build": "node tools/pack.cjs",
+    "build:lan": "sh tools/pack-lan.sh",
     "test": "node --test tests/*.test.cjs",
     "test:browser": "node --test --test-concurrency=1 tests/battle-browser.cjs tests/browser.cjs tests/online-browser.cjs",
     "test:coop": "node --test tests/coop-live.cjs",

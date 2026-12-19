@@ -5,13 +5,13 @@ const fs = require('node:fs');
 const path = require('node:path');
 const root = path.join(__dirname, '..');
 const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
-const battle = ['champions', 'wanderers', 'monsters', 'nightfall', 'glade'];
-const common = ['icons', 'relics'];
+const battle = ['champions', 'wanderers', 'monsters', 'haven'];
+const common = ['icons', 'relics', 'buildings', 'props', 'actors', 'biomes', 'districts', 'civilizations'];
 const town = fs
   .readdirSync(path.join(root, 'assets'))
   .filter((n) => n.endsWith('.png'))
   .map((n) => n.slice(0, -4))
-  .filter((n) => !battle.includes(n))
+  .filter((n) => !battle.includes(n) && !['nightfall', 'glade'].includes(n))
   .sort();
 
 function pack(source, output, sheets) {

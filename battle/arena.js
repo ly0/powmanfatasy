@@ -89,6 +89,7 @@
         this.s.players.push(p);
         this.controls.set(id, { mx: 0, my: 0, until: 0 });
       }
+      this.initTown();
       this.opening();
     }
     random() {
@@ -117,6 +118,7 @@
     // Commands contain intent only. Even the local player goes through all
     // target, cooldown, card and encounter checks used by the server.
     input(id, c) {
+      this.reason = '';
       const s = this.s,
         p = this.player(id);
       if (!p || s.result !== 'run' || !c || typeof c !== 'object') return false;
@@ -139,6 +141,7 @@
         return true;
       }
       if (!p.hp) return false;
+      if (Bell.townOps.has(c.op)) return this.townInput(p, c);
       if (c.op === 'hire') return this.hire(p, c.id);
       if (c.op !== 'cast' || !Number.isInteger(c.slot) || c.slot < 0 || c.slot > 3) return false;
       if (c.ally !== undefined) {
@@ -265,6 +268,7 @@
       for (const p of s.players) {
         const h = roster[p.hero],
           k = p.skills;
+        this.drink(p);
         if (p.offer?.until <= s.t) this.learn(p, p.offer.cards[0], p.offer.id);
         if (p.guardEnd < s.t) p.guard = 0;
         if (!p.hp) {
@@ -277,7 +281,10 @@
         const ctrl = this.controls.get(p.id);
         const d = h.speed * (1 + (k.speed || 0) * 0.08) * (p.air > s.t ? 1.35 : 1) * STEP;
         p.moving = ctrl.until >= s.t && Math.hypot(ctrl.mx, ctrl.my) > 0.01;
-        if (p.moving) this.move(p, d * ctrl.mx, d * ctrl.my);
+        if (p.moving) {
+          const speed = d * this.movement(p);
+          this.move(p, speed * ctrl.mx, speed * ctrl.my);
+        }
         p.energy = Math.min(100, p.energy + STEP * 2.55 * (1 + (k.charge || 0) * 0.25));
         if (p.atk <= s.t) {
           const target = closest(p, s.mobs, h.range + 24);
@@ -306,6 +313,7 @@
       this.fighters();
       this.explore();
       this.fields();
+      this.settlement();
       this.enemies();
       this.projectiles();
       s.mobs = s.mobs.filter((a) => a.hp > 0);

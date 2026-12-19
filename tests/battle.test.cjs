@@ -268,7 +268,7 @@ test('共用小地图标记集结点，倒地时优先标出本人求救位置�
   const ping = (x, y) => a.input(1, { op: 'ping', x, y });
   assert.equal(ping('远', 0), false);
   assert.equal(ping(30, NaN), false);
-  assert.ok(ping(-99, 99999));
+  assert.ok(ping(bounds.x - 99, bounds.bottom + 99999));
   assert.equal(a.s.marks[0].x, bounds.x);
   assert.equal(a.s.marks[0].y, bounds.bottom);
   assert.equal(ping(1000, 1000), false);
