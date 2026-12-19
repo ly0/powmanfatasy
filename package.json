@@ -1,0 +1,14 @@
+{
+  "name": "powmanfatasy",
+  "version": "0.1.0",
+  "private": true,
+  "description": "风铃镇 · 文明纪元，中文即时战略与模拟经营游戏",
+  "scripts": {
+    "build": "node tools/pack.cjs",
+    "test": "node --test tests/*.test.cjs",
+    "test:browser": "node --test tests/browser.cjs"
+  },
+  "devDependencies": {
+    "playwright": "1.62.1"
+  }
+}
