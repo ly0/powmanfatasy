@@ -24,6 +24,15 @@
     clamp,
   } = Valley;
   const $ = (selector) => document.querySelector(selector);
+  const escaped = (value) =>
+    String(value)
+      .replaceAll('&', '&amp;')
+      .replaceAll('<', '&lt;')
+      .replaceAll('>', '&gt;')
+      .replaceAll('"', '&quot;')
+      .replaceAll("'", '&#39;');
+  const compact = (v) => (typeof v === 'number' && v >= 10000 ? Math.floor(v / 1000) / 10 + '万' : v);
+
   const shape = {
     pause: 'M4 3h6v18H4zM14 3h6v18h-6z',
     play: 'M5 2v20l16-10z',
@@ -129,14 +138,30 @@
       const { g, ui } = app,
         s = g.s;
       const minutes = Math.floor(s.time * 6) + 480;
-      fill('.town', icon('crest', 76) + '<span>风铃镇</span>');
+      const me = s.people?.[s.uid],
+        connected = ui.live.connected;
+      fill('.town', icon('crest', 76) + '<span>' + escaped(me?.name || '风铃镇') + '</span>');
+      $('#members').hidden = !s.online;
+      $('#speed').hidden = $('#pause').hidden = !!s.online;
+      if (s.online) {
+        const live = Object.values(s.people).filter((p) => p.online).length;
+        const unread = s.feed.some((e) => e.id > ui.live.read && e.uid !== s.uid);
+        fill(
+          '#members',
+          '<i class="presence' +
+            (connected ? '' : ' off') +
+            '"></i>' +
+            (connected ? live + ' 人在线' : '重连中') +
+            (unread ? '<b class="badge">!</b>' : '')
+        );
+      }
       const res = (art, n, tip) =>
         '<div class="resource" data-tip="' +
         tip +
         '">' +
         icon(art, 34) +
         '<span>' +
-        (innerWidth < 761 && n > 9999 ? Math.floor(n / 1000) / 10 + '万' : n) +
+        compact(n) +
         '</span></div>';
       fill(
         '.resources',
@@ -159,6 +184,19 @@
       $('#pause').ariaLabel = ui.paused ? '继续' : '暂停';
       fill('#speed', ui.speed + '×');
       $('#speed').classList.toggle('active', ui.speed > 1);
+      const area = Valley.regions[Valley.zone(app.view.cam.x, app.view.cam.y)];
+      fill(
+        '#world-tools',
+        action(
+          'atlas',
+          icon('scroll', 26) + '世界地图 <kbd>M</kbd>',
+          'wood atlas-button',
+          area.name + ' · 点击查看世界与派兵'
+        ) +
+          (ui.ids.some((i) => g.own(g.get(i)) && !g.get(i).w)
+            ? action('follow', ui.follow ? '停止跟随' : '跟随部队', 'wood follow-btn', '跟随选中部队 · F')
+            : '')
+      );
       const q = quests[s.quest];
       fill(
         '#tasks',
@@ -178,7 +216,7 @@
                   'j-body',
                   '点击前往 · 完成后自动领取奖励'
                 )
-              : action('civ', '任务已全部完成', 'j-body')) +
+              : action('atlas', '探索地点　' + s.marks.length + '/' + Valley.sites.length, 'j-body')) +
           '</div>' +
           (s.raid !== null
             ? action(
@@ -276,11 +314,15 @@
           '<div class="wood panel">' +
           (selected.length > 1
             ? this.group(g, selected)
-            : obj.enemy
-              ? this.enemy(g, obj)
-              : obj.w
-                ? this.building(g, obj)
-                : this.soldier(g, obj)) +
+            : obj.site
+              ? this.site(g, obj)
+              : obj.enemy
+                ? this.enemy(g, obj)
+                : !g.own(obj)
+                  ? this.visitor(g, obj)
+                  : obj.w
+                    ? this.building(g, obj)
+                    : this.soldier(g, obj)) +
           close('clear') +
           '</div>';
       }
@@ -289,6 +331,96 @@
         document.documentElement.style.setProperty('--dock-height', $('#dock').offsetHeight + 'px');
       $('#modal').hidden = !ui.modal;
       if (ui.modal) fill('#modal', this.dialog(g, ui));
+      else if ($('#modal').lastMarkup) fill('#modal', '');
+      if (ui.modal === 'identity' && $('#my-code')) $('#my-code').value = app.live.token;
+      if (ui.modal === 'atlas') Valley.drawMap($('#atlas-map'), s, app.view, ui.ids, true, ui.marker);
+    }
+    site(g, p) {
+      const opened = g.s.marks.includes(p.id);
+      return (
+        '<div class="identity">' +
+        icon(p.kind, 70, 'portrait') +
+        '<div><strong>' +
+        p.name +
+        '</strong><small>' +
+        (opened ? '已探索' : '派兵靠近可探索') +
+        '</small></div></div>' +
+        '<div class="info"><small>' +
+        p.desc +
+        '</small></div><div class="tools">' +
+        action('march', '全军前往', 'soft') +
+        (opened && p.kind === 'stable' ? action('transit/' + p.id, '驿站调遣', 'soft') : '') +
+        action('atlas', '世界地图', 'link') +
+        '</div>'
+      );
+    }
+    visitor(g, o) {
+      const player = g.s.people?.[o.owner];
+      return (
+        this.identity(g.s, o, '<small>领主 · ' + (player?.name || '远方旅人') + '</small>') +
+        '<div class="info">' +
+        (player?.main ? CIV[player.main].name : '尚未选择文明') +
+        '<small>友方领地 · 可共同讨伐敌军</small></div><div class="tools">' +
+        action('atlas', '世界地图', 'soft') +
+        '</div>'
+      );
+    }
+    atlas(g, ui) {
+      const { s } = g,
+        p = ui.marker;
+      const group = ui.ids.filter((i) => g.own(g.get(i)) && !g.get(i).w);
+      const stationed = p?.kind === 'stable' && s.marks.includes(p.id);
+      const home = p?.kind === 'hall' && g.own(p);
+      const picked = p?.id ? g.get(p.id) : p;
+      const name = p?.id
+        ? p.kind === 'hall'
+          ? s.people?.[p.owner]?.name || '风铃镇'
+          : displayName(s, p)
+        : p
+          ? Valley.regions[Valley.zone(p.x, p.y)].name
+          : '点击地图选择目的地';
+      const label = p?.site
+        ? p.desc
+        : p?.enemy
+          ? '难度 ' + p.rank + ' 星 · 派兵攻克并获取战利品'
+          : p
+            ? '坐标 ' + Math.round(p.x) + '，' + Math.round(p.y)
+            : '绿色标记为已探索地点。派兵靠近驿站可开通驿路。';
+      return (
+        '<div class="atlas-count">区域 ' +
+        s.regions.length +
+        '/9　探索 ' +
+        s.marks.length +
+        '/' +
+        Valley.sites.length +
+        '　攻克据点 ' +
+        (s.stats.forts || 0) +
+        '</div>' +
+        '<canvas id="atlas-map" width="1200" height="750" aria-label="点击选择地点"></canvas>' +
+        '<div class="travel"><div><strong>' +
+        name +
+        '</strong><small>' +
+        label +
+        '</small></div><div class="travel-buttons">' +
+        (stationed || home
+          ? action(
+              'transit/' + (home ? 0 : p.id),
+              s.travel > 0 ? '冷却 ' + Math.ceil(s.travel) + ' 秒' : '驿站调遣',
+              'soft',
+              '从主城或已开通驿站附近快速抵达',
+              s.travel > 0 ? 'disabled' : ''
+            )
+          : '') +
+        action('look', '查看位置', 'soft', '', picked ? '' : 'disabled') +
+        action(
+          'march',
+          (group.length ? '派出 ' + group.length + ' 人' : '全军') + (p?.enemy ? '进攻' : '前往'),
+          'soft chosen',
+          '',
+          picked && g.allies.length ? '' : 'disabled'
+        ) +
+        '</div></div>'
+      );
     }
     identity(s, o, detail) {
       const name = displayName(s, o);
@@ -377,9 +509,7 @@
           (s.main ? CIV[s.main].name + ' · ' + levels[s.civ[s.main]] : '选择文明发展方向') +
           '</div><div class="row">' +
           action('civ', icon('book', 23) + '文明发展', 'soft') +
-          (s.result === 'peace'
-            ? action('stage', '重启挑战', 'soft', '地图东岸无人、无建筑时可开启下一轮')
-            : action('help', '玩法指南', 'soft')) +
+          action('atlas', '世界地图', 'soft') +
           '</div></div>';
         foot = '兵位 +' + (3 + 2 * b.level);
       } else {
@@ -498,9 +628,14 @@
           .join('') +
         '</div>' +
         '<div class="tools">' +
-        (g.find('camp')
-          ? action('attack', icon('swords', 21) + '进攻营地', 'soft danger', '派出选中的部队，沿途自动迎敌')
-          : action('stage', '挑战下一轮', 'soft')) +
+        (g.nearestCamp(units[0])
+          ? action(
+              'attack',
+              icon('swords', 21) + '进攻据点',
+              'soft danger',
+              '进攻最近的' + displayName(g.s, g.nearestCamp(units[0]))
+            )
+          : action('atlas', '探索世界', 'soft')) +
         action('retreat', '返回主城', 'soft') +
         action('hold', '原地驻守', 'link') +
         '</div>'
@@ -508,12 +643,13 @@
     }
     enemy(g, o) {
       return (
-        this.identity(g.s, o, '<small>' + (o.w ? '第 ' + g.s.stage + ' 关' : '攻击 ' + o.atk) + '</small>') +
+        this.identity(g.s, o, '<small>' + (o.w ? (o.rank || 1) + ' 星据点' : '攻击 ' + o.atk) + '</small>') +
         '<div class="info">' +
-        (g.s.raid === null ? '交战后敌军将定期反击' : '守住主城，击破赤牙营地') +
-        '<small>建议至少训练至 4 人。敌营会射箭，并派出黑甲领主增援。</small></div>' +
+        (o.kind === 'camp' ? '交战后敌军将定期反击' : '可与其他领主共同讨伐') +
+        '<small>守军会射箭并派出援军。建议先组建部队，学习技能。</small></div>' +
         '<div class="tools">' +
         action('assault', icon('swords', 23) + '全军进攻', 'soft danger') +
+        (g.s.online && o.w ? action('signal', '召集援军', 'soft') : '') +
         '</div>'
       );
     }
@@ -529,7 +665,7 @@
             const lvl = level < 3 ? researchCosts[level] : null;
             const d = BUILD[c.building],
               missing = g.researchError(id);
-            const owned = s.buildings.find((b) => b.kind === c.building);
+            const owned = g.find(c.building);
             let btn = '';
             if (level === 3)
               btn = action(
@@ -607,14 +743,147 @@
         ' 金币 <small>城镇、旅客与战斗可提供学识</small></div>'
       );
     }
-    dialog(g, ui) {
+    join(ui) {
+      const { pending, enabled, hasKey, invite, recover, error, count } = ui.live;
+      if (!enabled)
+        return (
+          '<p>共享世界由服务器持续运行。在本机启动服务后，通过浏览器进入。</p><a href="http://127.0.0.1:18765/" class="soft">打开本机多人世界</a>' +
+          action('solo', '继续单人游戏', 'link')
+        );
+      const input = recover
+        ? '<label>恢复码<input name="recovery" type="password" autocomplete="off" placeholder="粘贴此世界的恢复码" maxlength="32" required></label>'
+        : '<label>领主名<input name="name" autocomplete="off" placeholder="为自己取一个名字" maxlength="12" required></label>' +
+          (invite
+            ? '<label>邀请码<input name="invite" type="password" required autocomplete="off" placeholder="由世界管理员提供"></label>'
+            : '');
+      return (
+        '<div class="join-scene">' +
+        icon('daoHall', 74) +
+        icon('arcHall', 93) +
+        icon('techHall', 74) +
+        '</div>' +
+        '<div class="intro"><i class="presence"></i> ' +
+        count +
+        ' 人在线　·　共用一张地图，独立发展文明</div>' +
+        (hasKey && !recover
+          ? action('rejoin', '返回我的城镇', 'soft chosen continue', '', pending ? 'disabled' : '')
+          : '') +
+        '<form id="enter-world">' +
+        input +
+        (error ? '<small class="login-error" role="alert">' + escaped(error) + '</small>' : '') +
+        '<button type="submit" class="soft ' +
+        (hasKey && !recover ? '' : 'chosen') +
+        '" ' +
+        (pending ? 'disabled' : '') +
+        '>' +
+        (pending ? '正在进入…' : recover ? '恢复城镇' : '建立新城镇') +
+        '</button></form>' +
+        '<div class="join-links">' +
+        action('recover', recover ? '新建领主' : '用恢复码登录', 'link') +
+        action('solo', '单人游戏', 'link') +
+        '</div>' +
+        '<small>离线时城镇继续经营。首次进入后，请在「在线 → 我的恢复码」备份登录凭据。</small>'
+      );
+    }
+    members(g) {
       const s = g.s,
-        win = s.result === 'win';
+        all = Object.entries(s.people);
+      const list = all
+        .map(([id, p]) => {
+          const mine = Number(id) === s.uid;
+          const home = s.buildings.find((b) => b.owner === Number(id) && b.kind === 'hall');
+          const region = home ? Valley.regions[Valley.zone(home.x, home.y)].name : '';
+          return (
+            '<div class="lord">' +
+            icon(p.main ? p.main + 'Hall' : 'hall', 42) +
+            '<div><strong><i class="presence' +
+            (p.online ? '' : ' off') +
+            '"></i>' +
+            escaped(p.name) +
+            (mine ? '（我）' : '') +
+            '</strong><small>' +
+            region +
+            ' · ' +
+            (p.main ? CIV[p.main].name : '初始文明') +
+            '</small></div>' +
+            '<div class="lord-actions">' +
+            action('visit/' + id, '访问', 'link') +
+            (mine
+              ? ''
+              : action(
+                  'aid/' + id,
+                  '赠' + icon('coin', 16) + '50',
+                  'link',
+                  '赠送 50 金币',
+                  s.g < 50 ? 'disabled' : ''
+                )) +
+            '</div></div>'
+          );
+        })
+        .join('');
+      const messages = s.feed
+        .slice()
+        .reverse()
+        .map((m) => {
+          const who = escaped(s.people[m.uid]?.name || '世界');
+          return (
+            '<div class="post ' +
+            (m.event === 'say' ? '' : 'event') +
+            '"><b>' +
+            who +
+            '</b>　' +
+            escaped(m.text) +
+            (m.x === undefined ? '' : action('pin/' + m.id, '定位', 'link')) +
+            '</div>'
+          );
+        })
+        .join('');
+      return (
+        '<div class="council"><section><h3>领主　' +
+        all.filter(([, p]) => p.online).length +
+        '/' +
+        all.length +
+        ' 在线</h3><div class="lords">' +
+        list +
+        '</div></section>' +
+        '<section><h3>世界消息</h3><div class="chat-feed">' +
+        messages +
+        '</div><form id="world-chat"><input aria-label="发世界消息" maxlength="100" name="message" placeholder="向其他领主发消息" required autocomplete="off"><button class="soft" type="submit">发送</button></form></section></div>' +
+        '<div class="join-links">' +
+        action('identity', '我的恢复码', 'link') +
+        action('solo', '返回单人游戏', 'link') +
+        '</div>'
+      );
+    }
+    dialog(g, ui) {
+      const s = g.s;
       let title = '',
         body = '',
         closable = true,
         art = 'scroll';
       switch (ui.modal) {
+        case 'join':
+          title = '风铃镇 · 共享世界';
+          art = 'crest';
+          body = this.join(ui);
+          break;
+        case 'identity':
+          title = '我的恢复码';
+          art = 'crown';
+          body =
+            '<p>恢复码可以登录你的城镇。请单独保管，避免发到世界频道或分享给他人。</p><input id="my-code" readonly aria-label="我的恢复码">' +
+            action('copykey', '复制恢复码', 'soft chosen') +
+            action('members', '返回领主面板', 'link');
+          break;
+        case 'members':
+          title = '共享世界';
+          art = 'flag';
+          body = this.members(g);
+          break;
+        case 'atlas':
+          title = '世界地图';
+          body = this.atlas(g, ui);
+          break;
         case 'career': {
           const u = g.get(ui.ids[0]);
           title = TROOPS[u.kind].name + '转职';
@@ -664,13 +933,22 @@
             '<div class="options">' +
             action('help', icon('scroll') + '玩法指南', 'soft') +
             action('sound', ui.muted ? '音效已关' : '音效已开', 'soft') +
-            action('save', '保存进度', 'soft') +
-            action('load', '读取进度', 'soft', '读取手动保存的进度', ui.hasSave ? '' : 'disabled') +
-            action('restart', '重新开局', 'soft danger') +
+            (s.online
+              ? action('members', '世界消息', 'soft') +
+                action('identity', '我的恢复码', 'soft') +
+                action('solo', '返回单人', 'soft')
+              : action('save', '保存进度', 'soft') +
+                action('load', '读取进度', 'soft', '读取手动保存的进度', ui.hasSave ? '' : 'disabled') +
+                action('restart', '重新开局', 'soft danger') +
+                action('join', '多人世界', 'soft')) +
             action('close', '继续游戏', 'soft') +
             '</div>' +
             '<p>' +
-            (ui.storage ? '本机自动保存。手动存档单独保留。' : '当前浏览器未允许本地保存。') +
+            (s.online
+              ? '服务器自动保存。离线时城镇仍在经营，菜单不会暂停世界。'
+              : ui.storage
+                ? '本机自动保存。手动存档单独保留。'
+                : '当前浏览器未允许本地保存。') +
             '</p>';
           break;
         case 'help':
@@ -681,7 +959,7 @@
               [
                 'hotel',
                 '经营',
-                '选底部建筑，再点西岸草地。酒店自动接客，退房时结算金币与学识。点酒店调整下一笔房价，升级可增加房间。',
+                '选底部建筑，再点主城或我军附近的草地。酒店自动接客，退房时结算金币与学识。点酒店调整下一笔房价，升级可增加房间。',
               ],
               [
                 'book',
@@ -696,12 +974,12 @@
               [
                 'swords',
                 '作战',
-                '单击或拖框选兵，Shift 加选，G 全选。点地面移动，点敌人进攻。前往东岸消灭赤牙营地，交战后敌军会反击。酒店附近可回血。',
+                '单击或拖框选兵，Shift 加选，G 全选。点地面移动，点敌人进攻。击破赤牙营地可开发东岸。探索野外、进攻其他据点也可收获战利品。酒店附近可回血。',
               ],
               [
                 'flag',
                 '地图',
-                '滚轮或双指缩放，WASD、右键拖动或单指滑动移图。点击小地图定位。H 回城，空格暂停，T 变速，Esc 取消。',
+                '滚轮或双指缩放，WASD、右键拖动或单指滑动移图。按 M 在世界地图派兵，F 跟随，H 回城。部队靠近驿站后，可在驿站和主城间调遣。单人模式空格暂停，T 变速。',
               ],
             ]
               .map(
@@ -733,14 +1011,10 @@
         }
         case 'result':
           closable = false;
-          title = win ? '东岸已收复' : '主城失守';
-          art = win ? 'crown' : 'swords';
+          title = '主城失守';
+          art = 'swords';
           body =
-            '<p>' +
-            (win
-              ? '击破第 ' + s.stage + ' 座营地，获得 200 金币、100 木材和 40 学识。可在东岸自由建设。'
-              : '赤牙军攻破了城镇中心。试试驻守桥头，配合箭塔掩护远程部队。') +
-            '</p>' +
+            '<p>赤牙军攻破了城镇中心。试试驻守桥头，配合箭塔掩护远程部队。</p>' +
             '<p>接待 ' +
             s.stats.served +
             ' 位旅客 · 训练 ' +
@@ -748,7 +1022,7 @@
             ' 人 · 击败 ' +
             s.stats.kills +
             ' 名敌军</p>' +
-            (win ? action('peace', '继续经营', 'soft') : action('reset', '再来一局', 'soft'));
+            action('reset', '再来一局', 'soft');
           break;
       }
       return (

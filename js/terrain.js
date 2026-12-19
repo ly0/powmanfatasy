@@ -2,11 +2,14 @@
 'use strict';
 globalThis.Valley = globalThis.Valley || {};
 (() => {
+  const { land, inValley, wildTerrain, foliage, sites } = Valley;
   const W = 1586,
     H = 992,
     CELL = 12,
-    NX = Math.ceil(W / CELL),
-    NY = Math.ceil(H / CELL);
+    X0 = -4764,
+    Y0 = -2976,
+    NX = Math.ceil((land.right - X0) / CELL),
+    NY = Math.ceil((land.bottom - Y0) / CELL);
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(v, hi));
   const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
   const roads = [
@@ -124,11 +127,20 @@ globalThis.Valley = globalThis.Valley || {};
         return Math.hypot(x - ax - dx * t, y - ay - dy * t) < (k ? 17 : 22) + extra;
       })
     );
-  function terrain(x, y) {
+  function terrain(x, y, quick = false) {
+    if (!inValley(x, y)) return wildTerrain(x, y, quick);
+    if (
+      (x < 85 && Math.abs(y - 490) < 28) ||
+      (x > 1520 && Math.abs(y - 476) < 30) ||
+      (y > 916 && Math.abs(x - 497) < 26) ||
+      (y < 160 && Math.abs(x - (780 - (y * 20) / 149)) < 27)
+    )
+      return 'road';
+
     if (!inPolygon(x, y, ground)) return 'forest';
     const [a, b] = banks(y);
     if (x >= a && x <= b) return y > 473 && y < 517 ? 'bridge' : 'river';
-    return nearRoad(x, y) ? 'road' : 'grass';
+    return !quick && nearRoad(x, y) ? 'road' : 'grass';
   }
 
   // Small garden and farm fixtures. Only the last attribute marks solid props.
@@ -193,23 +205,102 @@ globalThis.Valley = globalThis.Valley || {};
   const buildingBlocks = (x, y, b, pad = 0) =>
     Math.abs(x - b.x) < b.w * 0.44 + pad && y > b.y - b.foot - pad && y < b.y + pad;
 
-  const cell = (x, y) => clamp(Math.floor(y / CELL), 0, NY - 1) * NX + clamp(Math.floor(x / CELL), 0, NX - 1);
-  const center = (i) => ({ x: ((i % NX) + 0.5) * CELL, y: (((i / NX) | 0) + 0.5) * CELL });
+  const cell = (x, y) =>
+    clamp(Math.floor((y - Y0) / CELL), 0, NY - 1) * NX + clamp(Math.floor((x - X0) / CELL), 0, NX - 1);
+  const center = (i) => ({ x: X0 + ((i % NX) + 0.5) * CELL, y: Y0 + (((i / NX) | 0) + 0.5) * CELL });
   const base = new Uint8Array(NX * NY);
   for (let i = 0; i < base.length; i++) {
     const { x, y } = center(i);
-    const tile = terrain(x, y);
-    base[i] =
-      tile === 'river' ||
-      tile === 'forest' ||
-      (tile === 'bridge' && y < 480) ||
-      props.some((p) => propBlocks(x, y, p, 5));
+    const tile = terrain(x, y, true);
+    base[i] = tile === 'river' || tile === 'forest' || (tile === 'bridge' && inValley(x, y) && y < 480);
+  }
+  for (const p of [...props, ...foliage, ...sites.map((s) => ({ ...s, solid: s.w * 0.68 }))]) {
+    if (!p.solid) continue;
+    const lo = cell(p.x - p.solid - 10, p.y - 35),
+      hi = cell(p.x + p.solid + 10, p.y + 15);
+    for (let j = Math.floor(lo / NX); j <= Math.floor(hi / NX); j++)
+      for (let i = lo % NX; i <= hi % NX; i++) {
+        const n = j * NX + i,
+          { x, y } = center(n);
+        if (propBlocks(x, y, p, 5)) base[n] = 1;
+      }
+  }
+  // Shared, synchronous A* scratch buffers keep extra rooms lightweight.
+  // A generation counter avoids clearing half a million grid cells per order.
+  const from = new Int32Array(base.length),
+    cost = new Int32Array(base.length),
+    stamp = new Int32Array(base.length);
+  let search = 0;
+  function searchPath(grid, s, t) {
+    const tx = t % NX,
+      ty = Math.floor(t / NX),
+      heap = [],
+      priority = [];
+    function push(i, d) {
+      const dx = Math.abs((i % NX) - tx),
+        dy = Math.abs(Math.floor(i / NX) - ty);
+      const f = d + Math.max(dx, dy) * 11 + Math.min(dx, dy) * 4;
+      let n = heap.length;
+      while (n > 0) {
+        const parent = (n - 1) >> 1;
+        if (priority[parent] <= f) break;
+        priority[n] = priority[parent];
+        heap[n] = heap[parent];
+        n = parent;
+      }
+      priority[n] = f;
+      heap[n] = i;
+    }
+    function pop() {
+      const first = heap[0],
+        tail = heap.pop(),
+        score = priority.pop();
+      if (heap.length) {
+        let n = 0;
+        while (2 * n + 1 < heap.length) {
+          let child = 2 * n + 1;
+          if (child + 1 < heap.length && priority[child + 1] < priority[child]) child++;
+          if (priority[child] >= score) break;
+          priority[n] = priority[child];
+          heap[n] = heap[child];
+          n = child;
+        }
+        priority[n] = score;
+        heap[n] = tail;
+      }
+      return first;
+    }
+    if (++search === 0x7fffffff) {
+      stamp.fill(0);
+      search = 1;
+    }
+    from[s] = s;
+    stamp[s] = search;
+    cost[s] = 0;
+    push(s, 0);
+    while (heap.length) {
+      const i = pop();
+      if (i === t) return true;
+      if (stamp[i] === -search) continue;
+      stamp[i] = -search;
+      for (let dy = -NX; dy <= NX; dy += NX)
+        for (let dx = -1; dx <= 1; dx++) {
+          const j = i + dy + dx;
+          if (grid[j] || stamp[j] === -search || (dx && dy && (grid[i + dx] || grid[i + dy]))) continue;
+          const d = cost[i] + (dx && dy ? 14 : 10);
+          if (stamp[j] === search && cost[j] <= d) continue;
+          cost[j] = d;
+          from[j] = i;
+          stamp[j] = search;
+          push(j, d);
+        }
+    }
+    return false;
   }
   class Navigation {
     constructor() {
       this.grid = base.slice();
-      this.from = new Int32Array(base.length);
-      this.queue = new Int32Array(base.length);
+
       this.revision = 0;
     }
     refresh(buildings) {
@@ -228,6 +319,8 @@ globalThis.Valley = globalThis.Valley || {};
     }
     // Return the nearest actually walkable point for spawn and map orders.
     nearest(x, y) {
+      x = clamp(x, land.x + 20, land.right - 20);
+      y = clamp(y, land.y + 20, land.bottom - 20);
       const n = cell(x, y);
       if (!this.grid[n]) return { x, y };
       for (let r = 1; r < Math.max(NX, NY); r++) {
@@ -257,46 +350,30 @@ globalThis.Valley = globalThis.Valley || {};
       }
       return true;
     }
-    // Breadth-first grid search. Prevent diagonal corner cuts, then remove
-    // intermediate waypoints when a straight segment is unobstructed.
     route(start, end) {
       const dest = this.nearest(end.x, end.y),
         src = this.nearest(start.x, start.y);
       if (this.clear(src, dest)) return [dest];
       const s = cell(src.x, src.y),
         t = cell(dest.x, dest.y);
-      const { grid, from, queue } = this;
-      from.fill(-1);
-      let head = 0,
-        tail = 1;
-      queue[0] = s;
-      from[s] = s;
-      while (head < tail && from[t] === -1) {
-        const i = queue[head++],
-          col = i % NX;
-        for (let dy = -NX; dy <= NX; dy += NX)
-          for (let dx = -1; dx <= 1; dx++) {
-            if ((dx === -1 && !col) || (dx === 1 && col === NX - 1)) continue;
-            const j = i + dy + dx;
-            if (from[j] !== -1 || grid[j] || (dx && dy && (grid[i + dy] || grid[i + dx]))) continue;
-            from[j] = i;
-            queue[tail++] = j;
-          }
-      }
-      if (from[t] === -1) return [];
+      if (!searchPath(this.grid, s, t)) return [];
       const path = [dest];
       for (let j = from[t]; j !== s; j = from[j]) path.push(center(j));
       const corners = [];
       let last = src;
-      // Work backwards from the destination. A short blocked segment in the
-      // raw path shouldn't hide a longer, clear shortcut around a corner.
-      let endIndex = path.length;
-      while (endIndex > 0) {
-        let i = 0;
-        while (i < endIndex - 1 && !this.clear(last, path[i])) i++;
-        last = path[i];
+      // Shorten the route with collision-tested straight segments.
+      path.reverse();
+      for (let i = 0; i < path.length;) {
+        let lo = i,
+          hi = path.length - 1;
+        while (lo < hi) {
+          const mid = Math.ceil((lo + hi) / 2);
+          if (this.clear(last, path[mid])) lo = mid;
+          else hi = mid - 1;
+        }
+        last = path[lo];
         corners.push(last);
-        endIndex = i;
+        i = lo + 1;
       }
       return corners;
     }

@@ -2,6 +2,31 @@
 (() => {
   // Source rectangles in the original PNG atlases.
   const boxes = {
+    landmarks: {
+      stable: [4, 6, 357, 333],
+      market: [380, 31, 328, 311],
+      mine: [720, 0, 363, 344],
+      lumber: [1093, 9, 350, 335],
+      portal: [6, 363, 355, 309],
+      chest: [398, 383, 285, 288],
+      spring: [722, 366, 358, 308],
+      shrine: [1098, 363, 341, 318],
+      barbarian: [9, 720, 354, 354],
+      darkCastle: [375, 704, 332, 363],
+      ironFort: [717, 716, 362, 349],
+      pirate: [1089, 704, 354, 369],
+    },
+    biomes: {
+      snowFir: [43, 6, 317, 402],
+      summit: [418, 4, 414, 387],
+      amethyst: [847, 6, 397, 399],
+      sakura: [7, 422, 407, 399],
+      spires: [416, 418, 408, 405],
+      maple: [836, 429, 414, 390],
+      willow: [4, 836, 414, 407],
+      palms: [420, 833, 405, 408],
+      mesa: [839, 882, 402, 317],
+    },
     districts: {
       daoHotel: [27, 12, 369, 406],
       arcHotel: [441, 4, 374, 414],
@@ -94,7 +119,7 @@
     sprites = {};
   const loadArt = () =>
     Promise.all(
-      ['valley', 'banners', ...Object.keys(boxes)].map(
+      ['valley', 'banners', 'grounds', ...Object.keys(boxes)].map(
         (name) =>
           new Promise((resolve, reject) => {
             const im = (images[name] = new Image());
@@ -153,13 +178,20 @@
   }
   function picture(s, b) {
     const key = b.kind;
-    return s.main && ['hall', 'hotel', 'barracks', 'tower'].includes(key)
-      ? s.main + key[0].toUpperCase() + key.slice(1)
+    if (b.art) return b.art;
+    const main = b.owner && b.owner !== s.uid ? s.people?.[b.owner]?.main : s.main;
+    return main && ['hall', 'hotel', 'barracks', 'tower'].includes(key)
+      ? main + key[0].toUpperCase() + key.slice(1)
       : key;
   }
-  const displayName = (s, b) =>
-    b.kind === 'hall' && s.main
-      ? Valley.CIV[s.main].hall
-      : Valley.BUILD[b.kind]?.name || Valley.TROOPS[b.kind]?.name;
+  const displayName = (s, b) => {
+    const main = b.owner && b.owner !== s.uid ? s.people?.[b.owner]?.main : s.main;
+    return (
+      b.name ||
+      (b.kind === 'hall' && main
+        ? Valley.CIV[main].hall
+        : Valley.BUILD[b.kind]?.name || Valley.TROOPS[b.kind]?.name)
+    );
+  };
   Object.assign(Valley, { images, sprites, icon, draw, loadArt, picture, displayName });
 })();

@@ -1,7 +1,7 @@
 'use strict';
 (() => {
   const { Navigation, dist, terrain, props, BUILD, TROOPS, CIV, quests, researchCosts, rates } = Valley;
-  const VERSION = 1,
+  const VERSION = 2,
     maxLevel = 3,
     abilityCD = 35;
   const centerOf = (o) => ({ x: o.x, y: o.y - (o.w ? o.foot * 0.5 : 0) });
@@ -19,7 +19,7 @@
         : b.kind === 'hotel'
           ? 155
           : 192 + b.level * 23;
-  const fee = (s, r) => Math.round(r.fee * (s.civ.dao >= 2 ? 1.5 : 1));
+  const fee = (s, r) => Math.round(r.fee * (s.civ.dao >= 2 ? 1.5 : 1)) + (s.trade || 0);
   const production = (s, b) => b.level * (s.civ.tech >= 2 ? 2 : 1);
   const trainingSpeed = (s, b) => (1 + (b.level - 1) * 0.35) * (s.civ.tech >= 2 ? 2 : 1);
   const xpNeeded = (u) => u.level * 30;
@@ -30,7 +30,7 @@
       this.on = () => {};
       if (saved) {
         if (
-          saved.version !== VERSION ||
+          ![1, VERSION].includes(saved.version) ||
           !Array.isArray(saved.units) ||
           !saved.buildings?.some((b) => b.kind === 'hall')
         )
@@ -39,6 +39,7 @@
       } else {
         this.s = {
           version: VERSION,
+          uid: 1,
           next: 1,
           time: 0,
           g: 680,
@@ -68,31 +69,35 @@
         this.spawn('archer', 811, 489);
         this.makeCamp();
       }
+      this.setupWorld();
       this.rebuild();
     }
     snapshot() {
       return JSON.stringify(this.s);
     }
     get(id) {
+      if (id < 0) return Valley.sites[-id - 1];
       return this.s.units.find((a) => a.id === id) || this.s.buildings.find((a) => a.id === id);
     }
     find(kind) {
-      return this.s.buildings.find((a) => a.kind === kind);
+      return this.s.buildings.find((a) => a.kind === kind && (a.enemy || this.own(a)));
     }
     get allies() {
-      return this.s.units.filter((a) => !a.enemy && a.hp > 0);
+      return this.s.units.filter((a) => this.own(a) && a.hp > 0);
     }
     get enemies() {
       return this.s.units.filter((a) => a.enemy && a.hp > 0);
     }
     get queued() {
-      return this.s.buildings.reduce((v, b) => v + (b.queue?.length || 0), 0);
+      return this.s.buildings.reduce((v, b) => v + (this.own(b) ? b.queue?.length || 0 : 0), 0);
     }
     get limit() {
       return Math.min(
         36,
         this.s.buildings.reduce(
-          (v, b) => v + (b.kind === 'hall' ? 3 + 2 * b.level : b.kind === 'house' ? 3 * b.level : 0),
+          (v, b) =>
+            v +
+            (!this.own(b) ? 0 : b.kind === 'hall' ? 3 + 2 * b.level : b.kind === 'house' ? 3 * b.level : 0),
           0
         )
       );
@@ -153,7 +158,8 @@
         hp: d.hp,
         max: d.hp,
         level: 1,
-        enemy: kind === 'camp',
+        enemy: kind === 'camp' || kind === 'fort',
+        owner: kind === 'camp' || kind === 'fort' ? 0 : this.s.uid,
         cycle: 0,
         cd: 0,
       };
@@ -173,7 +179,8 @@
       const d = BUILD[kind];
       if (!d?.g) return '这里不能建造';
       if (d.civ && !this.s.civ[d.civ]) return '需要先研究' + CIV[d.civ].name;
-      if (x > 1105 && this.find('camp')) return '攻克营地后可在东岸建造';
+      const err = this.frontierError(x, y);
+      if (err) return err;
       const w = d.w * 0.46;
       for (const dx of [-w, -w * 0.5, 0, w * 0.5, w]) {
         for (const dy of [1, -d.foot * 0.25, -d.foot * 0.55, -d.foot * 0.8, -d.foot]) {
@@ -212,6 +219,20 @@
         [1460, 661],
         [1285, 859],
       ];
+      const hall = this.find('hall');
+      if (hall && this.s.uid !== 1)
+        sites.push(
+          ...[
+            [197, -2],
+            [-199, 207],
+            [0, 209],
+            [190, 208],
+            [215, -155],
+          ].map(([x, y]) => [x + hall.x, y + hall.y])
+        );
+      for (const p of Valley.sites)
+        if (p.kind === 'stable' && this.s.marks.includes(p.id))
+          sites.push([p.x + 227, p.y], [p.x - 225, p.y], [p.x, p.y + 222]);
       const dy = BUILD[kind].foot * 0.66;
       return sites.filter(([x, y]) => !this.siteError(kind, x, y)).map(([x, y]) => ({ x, y: y - dy }));
     }
@@ -283,7 +304,7 @@
       const n = this.s.civ[id];
       if (n === 3) return '已达到最高阶';
       const type = CIV[id].building;
-      if (n > 0 && !this.s.buildings.some((b) => b.kind === type && b.level >= n))
+      if (n > 0 && !this.s.buildings.some((b) => this.own(b) && b.kind === type && b.level >= n))
         return '需要 ' + (n === 2 ? '2 级' : '') + BUILD[type].name;
       return this.missing(researchCosts[n]);
     }
@@ -299,7 +320,7 @@
       if (n === 0) {
         this.mark('research');
         if (this.pop < this.limit) {
-          const u = this.spawn(path.unit, 621, 494);
+          const u = this.spawn(path.unit, this.home().x - 13, this.home().y + 6);
           this.effect('build', u, { r: 40 });
           this.notice(path.name + '已开启，' + TROOPS[u.kind].name + '加入了部队');
         } else this.notice('兵位已满，可在兵营训练' + TROOPS[path.unit].name);
@@ -350,7 +371,6 @@
           (a) => Valley.gap(point, a) < 115
         );
         if (!victims.length) return this.notice('炮击范围内没有敌人', true);
-        this.startWar();
         for (const v of victims) this.hit(null, v, 180, 'shell', true);
         this.effect('pulse', point, { color: '#ff7d29', r: 115 });
         this.effect('build', point, { r: 90 });
@@ -372,15 +392,16 @@
         }
       } else if (id === 'arc') {
         if (!this.enemies.length) return this.notice('当前没有敌人', true);
-        this.startWar();
-        for (const u of this.enemies) {
+        for (const u of this.enemies.filter(
+          (a) => this.allies.some((u) => dist(a, u) < 600) || !a.base || a.base === this.find('camp')?.id
+        )) {
           u.ice = 10;
           this.hit(null, u, 90, 'ice');
         }
       } else {
         s.overdrive = 18;
         for (const b of s.buildings)
-          if (!b.enemy) {
+          if (this.own(b)) {
             b.hp = b.max;
             this.effect('heal', b);
           }
@@ -401,6 +422,7 @@
         kind,
         ...this.nav.nearest(x, y),
         enemy,
+        owner: enemy ? 0 : s.uid,
         max,
         hp: max,
         face: enemy ? -1 : 1,
@@ -498,10 +520,13 @@
     guest(b, leaving, skin) {
       const x = b.x + (b.id % 2 ? 8 : -9);
       const atGate = this.nav.nearest(x, b.y + 12);
-      const road = this.nav.nearest(440 + ((this.s.next * 137) % 470), 494);
+      const road = Valley.inValley(b.x, b.y)
+        ? this.nav.nearest(440 + ((this.s.next * 137) % 470), 494)
+        : this.nav.nearest(b.x + (this.s.next % 2 ? 153 : -153), b.y + 125);
       this.s.guests.push({
         id: this.s.next++,
         hotel: b.id,
+        owner: b.owner,
         skin,
         leaving,
         ...(leaving ? atGate : road),
@@ -559,6 +584,12 @@
         b.cycle -= period;
         switch (b.kind) {
           case 'hall':
+            if (Math.floor(s.time / 5) % 2 === 0)
+              for (const mark of s.marks) {
+                const kind = Valley.sites[-mark - 1].kind;
+                if (kind === 'mine') s.g += 18;
+                if (kind === 'lumber') s.l += 20;
+              }
             s.k += b.level;
             s.g += 6 * b.level;
             s.l += 3 * b.level;
@@ -590,16 +621,23 @@
       const s = this.s;
       if (s.result !== 'play' && s.result !== 'peace') return;
       s.time += dt;
-      s.abilityLeft = Math.max(0, (s.abilityLeft || 0) - dt);
-      for (const k of Object.keys(s.powers)) s.powers[k] = Math.max(0, s.powers[k] - dt);
-      s.overdrive = Math.max(0, s.overdrive - dt);
-      if (s.raid !== null && (s.raid -= dt) <= 0) this.sendWave();
+      const original = s.uid;
+      for (const uid of this.realms ? Object.keys(this.realms) : [original]) {
+        this.use(Number(uid));
+        this.explore(dt);
+        s.abilityLeft = Math.max(0, (s.abilityLeft || 0) - dt);
+        for (const k of Object.keys(s.powers)) s.powers[k] = Math.max(0, s.powers[k] - dt);
+        s.overdrive = Math.max(0, s.overdrive - dt);
+        if (s.raid !== null && (s.raid -= dt) <= 0) this.sendWave();
+      }
       for (const b of s.buildings) {
+        this.use(b.owner || b.targetOwner || 1);
         if (!b.enemy && b.hp > 0) this.operate(b, dt);
-        if (b.kind === 'camp' && b.hp > 0 && s.raid !== null) this.guardCamp(b, dt);
+        if (b.enemy && b.hp > 0 && b.war) this.guardCamp(b, dt);
         if (b.weaken > 0) b.weaken -= dt;
       }
       for (const guest of s.guests) {
+        this.use(guest.owner);
         guest.life += dt;
         if (this.walk(guest, guest.dest, 83, dt) || guest.life > 24) {
           const hotel = this.get(guest.hotel);
@@ -610,6 +648,7 @@
       if (s.guests.length) s.guests = s.guests.filter((g) => !g.done);
       for (const u of s.units) {
         if (u.hp <= 0) continue;
+        this.use(u.owner || u.targetOwner || 1);
         if (!u.enemy && u.hp < u.max) {
           const inn = s.buildings.find((b) => b.kind === 'hotel' && dist(centerOf(b), u) < armorRange(b));
           u.hp = Math.min(u.max, u.hp + dt * ((inn ? inn.level * 7 : 0) + (s.civ.dao >= 2 ? 2 : 0)));
@@ -618,6 +657,7 @@
       }
       this.separate(dt);
       this.cleanup();
+      this.use(original);
     }
   }
   Object.assign(Valley, {

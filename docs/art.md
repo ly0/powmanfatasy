@@ -1,6 +1,6 @@
 # 风铃镇美术资源
 
-图像由内置 image_gen 工具生成。地图为单张背景，文明面板使用三联画，其余为透明精灵图集。显示时按单元取图，坐标见 js/art.js。以下是各图最终使用的提示词。
+图像由内置 image_gen 工具生成。主城使用河谷背景，野外按区块绘制地表纹理，文明面板使用三联画，其余为透明精灵图集。显示时按单元取图，坐标见 js/art.js。以下是各图最终使用的提示词。
 
 ## [assets/valley.png](../assets/valley.png)
 
@@ -66,3 +66,27 @@ TOP ROW: three attractive two-story medieval HOTEL INNS, cozy and welcoming with
 MIDDLE ROW: three BARRACKS with unmistakable large silver crossed-swords emblem prominently displayed over front door, weapons rack and practice target. These are strong fortified armories, squat military buildings. Left: Chinese barracks green jade tiled roof upturned eaves, spear rack and red banners. Middle: magical white stone castle barracks, purple roof and purple banners. Right: heavy steampunk steel brick guardhouse, copper orange industrial roof, brass gears.
 BOTTOM ROW: three tall, much NARROWER single military ARCHER WATCHTOWERS made of stone and timber. Left: tall slender Chinese watchtower small green tiled pagoda roof with red pennant and arrow slits. Middle: tall slender angular stone archer tower with violet roof and purple pennant. Right: tall slender copper mechanical gun tower with small mounted brass cannon on top and a small orange pennant.
 No background. Individual assets with NO scenery. No words or labels, no grid or borders, no people, no shadows on ground, no land platforms, no smoke.
+
+## [assets/grounds.png](../assets/grounds.png)
+
+A square texture atlas for a charming hand-crafted 16-bit top down pixel art real time strategy game. EXACTLY THREE rows by THREE columns, nine different square terrain textures with STRAIGHT borders between colors. The nine cells cover the full image, edge to edge, NO gaps NO margins NO border lines. Each tile is uniform subtle seamless repeating ground texture, extremely fine like classic Japanese pixel art farm adventure games. Highly detailed crisp clusters of color with subtly mottled noise and occasional tiny short grass tuft, tiny speck, scattered rock pebbles, or little 4 pixel wild flower. A restrained palette with similar tonal value across a cell. Even daylight. Top-down camera pointed straight down. These are BASE GROUND textures, completely flat bright empty ground, low contrast and delicate, no scenery. Each cell would be used underneath many different RPG characters.
+Top row left to right: 1. soft blue-white snowy ground with faint ice flecks. 2. cool fresh medium evergreen-green fine forest grass with tiny light specks. 3. a magical mid lavender purple heather meadow with tiny pink flower specks.
+Middle row left to right: 1. fresh spring light sage-green meadow just a few scattered teeny pink cherry blossom petals. 2. sunlit yellowish apple lime green vibrant short meadow grass with occasional tiny wildflowers. 3. golden amber dry prairie grass with tiny leaves.
+Bottom row left to right: 1. dark jade teal swamp moss grass with tiny yellow flecks. 2. sunlit beach warm butter pale golden sand with tiny pebbles. 3. terracotta orange tan badlands sandy rocky pebbled ground.
+Square grid aligned in 3x3. NO trees, no boulders, no large objects, no water, no cliffs, no cast shadows, no text, no characters, no squares within textures, no grid lines or gutters.
+
+## [assets/biomes.png](../assets/biomes.png)
+
+Professional game sprite sheet. Square transparent background, EXACTLY NINE standalone separate objects, 3 columns 3 rows. High quality 16-bit pixel art scenery assets for a medieval fantasy Real Time Strategy game. Each subject centered in its own same sized square cell with ample transparent distance between all objects. Crisp detailed hand-pixelling, visible pixel clusters, clear dark brown outlines and gorgeous colorful shading like 80x80 pixel sprites scaled up, bright light from upper left, SNES top-down farming RPG perspective, looking at trees from slightly above.
+Top row from left to right: 1. a tall snowy fir tree with white snow on branches and dark teal shadows, 2. a large steep rocky angular jagged grey mountain peak with white snow on the summit, isometric overworld pixel map mountain, 3. a fantasy enchanted leafy broad tree with amethyst-purple and bright violet leaves, twisty trunk.
+Center row: 1. a beautiful blooming Japanese cherry blossom tree with dense pink foliage and a brown thick twisting trunk, 2. small forest of tall grey sharp slender spiky rock spires green moss on top like the stone forests of China, 3. a massive broad autumn maple tree with red-orange and golden foliage.
+Bottom row: 1. a twisted drooping weeping willow with cascades of deep blue-green leaves and hanging moss. 2. a pair of curved tropical coconut palm trees with fresh green fronds and coconuts. 3. natural red sandstone flat top mesa rock outcrop with a tall saguaro cactus.
+No ground tiles under objects, no shadows on the ground. NO buildings, no people, no labels, no borders between cells, no background.
+
+## [assets/landmarks.png](../assets/landmarks.png)
+
+Professional 2D game sprite sheet, 12 separate sprites of locations and treasures for a colorful pixel art fantasy medieval RPG game, isolated on fully transparent background, 4 columns by 3 rows, landscape canvas 4:3. Each object centered in its own square with transparent breathing space, similar sizes and NO overlap. Front-facing buildings with straight horizontal baselines, seen slightly from above looking down as in a top-down SNES adventure RPG game. NOT isometric. Meticulously hand-pixelled clear silhouettes with dark outlines, 16-bit pixel art with beautiful clusters of pixels like 76x76 true pixels scaled up, warm bright sun from upper left.
+Top row left to right: 1. rustic friendly medieval roadside horse stable inn with a hanging brass horseshoe sign, small orange tile pitched roof and a brown horse looking out. 2. a gorgeous village MARKET with green and cream striped canopy over a wood stall overflowing with fruit vegetables and baskets, 3. wooden mine entrance into a pile of grey rocks with a cart filled with sparkling yellow gold ore, 4. a logging lumberjack tent with big piles of logs and a sharp axe stuck on a stump.
+Middle row: 1. a mysterious ruin of a crumbling grey stone circular doorway with blue glowing runes and vines. 2. Open treasure chest with red lid filled with gold coins, 3. a beautiful ornate white stone circular fountain filled with bright blue water, 4. a stone magical shrine with glowing pink lotus flower surrounded by golden metal crescents.
+Bottom row: 1. a mountain barbarian fort with rough dark grey timber and stone walls, red banners with axes and large animal horns, 2. a violet dark magician castle with thorny black spires, magenta crystal on top and red banners with skull on them, 3. an evil industrial fortress of dark metal turrets and factory pipes with lava glowing red, and red war flag. 4. a nautical fantasy pirates' wood fort with a tall black skull and crossbones flag, plank walls and cannons.
+12 different detailed separate full sprites. No land tiles, no text, no labels, no letters, no frames or borders, no background, no shadows on ground, no people.

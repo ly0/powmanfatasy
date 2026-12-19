@@ -1,6 +1,6 @@
 'use strict';
 (() => {
-  const { Game, View, Interface, loadArt, $, BUILD, CIV, buildOrder, quests, clamp, dist, W, H } = Valley;
+  const { Game, View, Interface, loadArt, $, BUILD, CIV, buildOrder, quests, clamp, dist } = Valley;
   const KEY = 'powman.valley.v1.';
   const read = (key) => {
     try {
@@ -80,6 +80,7 @@
       this.audio = new AudioFX();
       this.restore('auto');
       this.events();
+      this.live = new Valley.Live(this);
       this.refresh();
       this.last = performance.now();
       this.debt = 0;
@@ -109,11 +110,17 @@
       this.modal('');
       this.view.effects.length = 0;
       this.view.cam.z = 1;
-      this.view.focus({ x: 673, y: 485 });
+      this.centerHome();
       this.ui.speed = 1;
       this.ui.paused = false;
     }
+    centerHome() {
+      this.ui.follow = false;
+      this.view.cam.z = 1;
+      this.view.focus(this.g.s.uid === 1 ? { x: this.view.w < 761 ? 673 : 793, y: 485 } : this.g.home());
+    }
     save(manual = false) {
+      if (this.g.s.online) return;
       const ok = write(manual ? 'manual' : 'auto', this.g.snapshot());
       if (manual) {
         this.ui.hasSave = ok || this.ui.hasSave;
@@ -143,18 +150,24 @@
           const held = (a, b) => Number(this.keys.has(a)) - Number(this.keys.has(b));
           view.pan(held('d', 'a') * dt * 540, held('s', 'w') * dt * 540);
         }
-        if (!ui.paused && !ui.modal) {
+        if (g.s.online) this.live.animate(t);
+        else if (!ui.paused && !ui.modal) {
           this.debt += dt * ui.speed;
           while (this.debt >= STEP) {
             g.tick(STEP);
             this.debt -= STEP;
           }
         }
-        if (t >= this.nextHud && !ui.modal) {
+        if (t >= this.nextHud && (!ui.modal || g.s.online)) {
           this.refresh();
           this.nextHud = t + 120;
         }
         if (this.pointer && !ui.modal && !ui.drag) this.aim(this.pointer);
+        if (ui.follow && !ui.modal) {
+          const leader = g.get(ui.ids[0]);
+          if (view.freePan || !g.own(leader) || leader.w) ui.follow = false;
+          else view.focus(leader);
+        }
         if (!ui.modal || this.redraw) {
           view.render(g, ui, ui.modal ? 0 : dt);
           this.redraw = false;
@@ -177,7 +190,8 @@
         ui.siteRevision = g.nav.revision;
         ui.preview = null;
       }
-      if (['loss', 'win'].includes(g.s.result) && ui.modal !== 'result') this.modal('result');
+      if (['career', 'sell'].includes(ui.modal) && !ui.ids.length) this.modal('');
+      if (g.s.result === 'loss' && ui.modal !== 'result') this.modal('result');
       this.hud.refresh(this);
     }
     clear() {
@@ -187,6 +201,7 @@
         preview: null,
         rally: 0,
         drag: null,
+        follow: false,
         hover: 0,
         casting: '',
         aimAt: null,
@@ -218,7 +233,6 @@
       if (g.missing(d)) return this.toast(g.missing(d), true);
       ui.build = kind;
       ui.siteRevision = -1;
-      if (this.view.cam.x > 1090 && g.find('camp')) this.view.focus({ x: 747, y: 493 });
     }
     aim(p) {
       const { view, g, ui } = this;
@@ -246,7 +260,9 @@
     }
     command(units, target) {
       if (!units.length) return this.toast('先在兵营训练士兵', true);
-      this.g.order(units, target);
+      if (this.g.s.online) {
+        if (!this.live.order(units, target)) return;
+      } else this.g.order(units, target);
       if (target !== 'hold')
         this.view.effect({
           kind: 'move',
@@ -261,7 +277,19 @@
         loc = view.world(p.x, p.y);
       if (ui.casting) {
         const team = g.allies.filter((a) => ui.ids.includes(a.id));
-        if (right || g.invoke(ui.casting, ui.casting === 'dao' ? view.pick(g, loc) || loc : loc, team)) {
+        const target = ui.casting === 'dao' ? view.pick(g, loc) || loc : loc;
+        if (
+          right ||
+          (g.s.online
+            ? this.live.send({
+                op: 'invoke',
+                kind: ui.casting,
+                id: target.id,
+                ...loc,
+                ids: team.map((a) => a.id),
+              })
+            : g.invoke(ui.casting, target, team))
+        ) {
           ui.casting = '';
           ui.aimAt = null;
         }
@@ -274,27 +302,38 @@
         }
         this.aim(p);
         const { kind, x, y } = ui.preview;
+        if (g.s.online) {
+          if (ui.preview.error) return this.toast(ui.preview.error, true);
+          this.live.send({ op: 'place', kind, x, y }, (ack) => {
+            const placed = g.get(ack.id);
+            if (!shift && placed && ui.build === kind) this.select([placed]);
+          });
+          return;
+        }
         const b = g.place(kind, x, y);
         if (b && !shift) this.select([b]);
         return;
       }
       if (ui.rally) {
         const b = g.get(ui.rally);
-        if (!right && b) b.rally = g.nav.nearest(loc.x, loc.y);
+        if (!right && b) {
+          if (g.s.online) this.live.send({ op: 'rally', id: b.id, ...loc });
+          else b.rally = g.nav.nearest(loc.x, loc.y);
+        }
         ui.rally = 0;
         return;
       }
       const obj = view.pick(g, loc),
-        units = ui.ids.map((id) => g.get(id)).filter((o) => o && !o.enemy && !o.w);
-      if (units.length && (right || !obj || obj.enemy)) {
-        this.command(units, obj?.enemy ? obj : loc);
+        units = ui.ids.map((id) => g.get(id)).filter((o) => g.own(o) && !o.w);
+      if (units.length && (right || !obj || obj.enemy || obj.site)) {
+        this.command(units, obj?.enemy ? obj : obj?.site ? { x: obj.x, y: obj.y + 37 } : loc);
         return;
       }
       if (!obj || right) {
         this.clear();
         return;
       }
-      if (shift && !obj.enemy && !obj.w)
+      if (shift && g.own(obj) && !obj.w)
         this.select(units.includes(obj) ? units.filter((u) => u !== obj) : units.concat(obj));
       else this.select([obj]);
     }
@@ -325,7 +364,7 @@
           this.startBuild(CIV[g.s.main].building);
           break;
         case 'conquer':
-          if (g.find('camp')) this.select([g.find('camp')], true);
+          if (g.nearestCamp()) this.select([g.nearestCamp()], true);
           break;
         default:
           this.modal('civ');
@@ -337,7 +376,7 @@
       const [key, id] = command.split('/'),
         n = Number(id);
       const obj = g.get(ui.ids[0]),
-        units = ui.ids.map((i) => g.get(i)).filter((o) => o && !o.enemy && !o.w);
+        units = ui.ids.map((i) => g.get(i)).filter((o) => g.own(o) && !o.w);
       // A unit or building can disappear between pointer down and pointer up.
       if (!obj && ['career', 'auto', 'hold', 'rate', 'rally', 'assault', 'sell'].includes(key)) {
         this.refresh();
@@ -345,10 +384,10 @@
       }
       $('#tooltip').hidden = true;
       this.sfx('click');
+      if (this.live.action(key, id, obj, units)) return;
       switch (key) {
         case 'home':
-          view.cam.z = 1;
-          view.focus({ x: 682, y: 485 });
+          this.centerHome();
           break;
         case 'plus':
         case 'minus':
@@ -373,7 +412,8 @@
           if (g.retrain(obj, id)) this.modal('');
           break;
         case 'close':
-          if (ui.modal !== 'result') this.modal('');
+          if (ui.modal === 'join') this.live.leave();
+          else if (ui.modal !== 'result') this.modal('');
           break;
         case 'clear':
           this.clear();
@@ -417,6 +457,7 @@
           if (g.power(id)) this.modal('');
           break;
         case 'goto':
+          if (!g.get(n)) break;
           this.modal('');
           this.select([g.get(n)], true);
           break;
@@ -432,9 +473,11 @@
           else this.startBuild('barracks');
           break;
         case 'attack':
-          if (g.find('camp')) {
-            this.command(units, g.find('camp'));
-            view.focus({ x: 1238, y: 485 });
+          if (g.nearestCamp(units[0])) {
+            const target = g.nearestCamp(units[0]);
+            this.command(units, target);
+            ui.follow = false;
+            view.focus({ x: target.x - 110, y: target.y + 58 });
           }
           break;
         case 'assault':
@@ -442,8 +485,8 @@
           this.command(g.allies, obj);
           break;
         case 'retreat':
-          this.command(units, { x: 653, y: 500 });
-          view.focus({ x: 673, y: 485 });
+          this.command(units, g.home());
+          this.centerHome();
           break;
         case 'hold':
           if (units.length === 1 && obj.order?.type === 'hold') obj.order = null;
@@ -489,14 +532,45 @@
         case 'auto':
           obj.auto = !obj.auto;
           break;
-        case 'peace':
-          s.result = 'peace';
-          this.clear();
-          this.modal('');
-          this.save();
+        case 'atlas':
+          ui.marker = obj && (obj.site || obj.enemy || obj.kind === 'hall') ? obj : null;
+          this.modal('atlas');
           break;
-        case 'stage':
-          if (g.nextStage()) this.clear();
+        case 'look': {
+          const target = ui.marker;
+          if (!target) break;
+          this.modal('');
+          ui.follow = false;
+          view.focus(target);
+          if (target.id && !units.length && g.get(target.id)) this.select([g.get(target.id)]);
+          break;
+        }
+        case 'march': {
+          const target = ui.modal === 'atlas' ? ui.marker : obj;
+          if (!target) break;
+          const group = units.length ? units : g.allies;
+          this.modal('');
+          this.select(group);
+          this.command(group, target.enemy ? target : { x: target.x, y: target.y + (target.id ? 40 : 0) });
+          if (group.length) {
+            view.focus(group[0]);
+            ui.follow = true;
+          }
+          break;
+        }
+        case 'transit': {
+          const group = units.length ? units : g.allies;
+          if (g.transit(n, group)) {
+            this.modal('');
+            this.select(group, true);
+          }
+          break;
+        }
+        case 'follow':
+          if (units.length) {
+            ui.follow = !ui.follow;
+            if (ui.follow) view.focus(units[0]);
+          }
           break;
       }
       this.refresh();
@@ -504,13 +578,14 @@
     hotkey(e) {
       const ui = this.ui,
         key = e.key.toLowerCase();
+      if (e.target.matches?.('input,textarea,[contenteditable]') && key !== 'escape') return;
       if (e.metaKey || e.ctrlKey || e.altKey || e.repeat || e.key === 'Tab') return;
       if (key === 'escape') {
         this.act(ui.modal ? 'close' : ui.build || ui.rally || ui.ids.length || ui.casting ? 'clear' : 'menu');
         return;
       }
       if (ui.modal) {
-        if (key === 'c' && ui.modal === 'civ') this.act('close');
+        if ((key === 'c' && ui.modal === 'civ') || (key === 'm' && ui.modal === 'atlas')) this.act('close');
         return;
       }
       this.keys.add(key);
@@ -520,6 +595,8 @@
         c: 'civ',
         g: 'all',
         h: 'home',
+        m: 'atlas',
+        f: 'follow',
         r: 'ability',
         '+': 'plus',
         '=': 'plus',
@@ -562,6 +639,20 @@
       document.addEventListener('keyup', (e) => this.keys.delete(e.key.toLowerCase()));
       document.addEventListener('pointerdown', () => this.audio.unlock(), { once: true });
       document.addEventListener('click', (e) => {
+        if (e.target.id === 'atlas-map') {
+          const r = e.target.getBoundingClientRect();
+          const p = Valley.toWorld((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height);
+          const markers = [
+            ...Valley.sites,
+            ...this.g.s.buildings.filter((b) => b.enemy || b.kind === 'hall'),
+          ];
+          ui.marker =
+            markers
+              .filter((a) => dist(a, p) < Math.max(146, (Valley.land.w * 13) / r.width))
+              .sort((a, b) => dist(a, p) - dist(b, p))[0] || p;
+          this.refresh();
+          return;
+        }
         const b = e.target.closest('[data-act]');
         if (b && !b.disabled && (!ui.modal || b.closest('#modal'))) this.act(b.dataset.act);
         else if (e.target === $('#modal')) this.act('close');
@@ -654,11 +745,11 @@
       });
       const jump = (e) => {
         const r = mini.getBoundingClientRect();
-        view.focus({ x: ((e.clientX - r.left) * W) / r.width, y: ((e.clientY - r.top) * H) / r.height });
+        ui.follow = false;
+        view.focus(Valley.toWorld((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height));
       };
       mini.addEventListener('pointerdown', (e) => {
         mini.setPointerCapture(e.pointerId);
-        if (view.cam.z === 1 && view.w / view.h > 1.1) view.zoom(1.45);
         jump(e);
       });
       mini.addEventListener('pointermove', (e) => {

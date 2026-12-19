@@ -12,7 +12,6 @@
     TROOPS,
     CIV,
     armorRange,
-    images,
     sprites,
     draw,
     picture,
@@ -98,18 +97,17 @@
     }
     clampCam() {
       const cam = this.cam;
-      cam.z = clamp(cam.z, 1, 2.6);
+      cam.z = clamp(cam.z, 0.36, 2.6);
       this.scale = Math.max(this.w / W, this.h / H) * cam.z;
-      const dx = Math.min(W / 2, this.w / 2 / this.scale),
-        dy = Math.min(H / 2, this.h / 2 / this.scale);
-      const top = this.freePan ? Math.min(175, 120 / this.scale) : 0;
-      const bottom = this.freePan ? Math.min(275, (this.w < 761 ? 267 : 176) / this.scale) : 0;
-      cam.x = clamp(cam.x, dx, W - dx);
-      cam.y = clamp(cam.y, dy - top, H - dy + bottom);
+      const { land } = Valley,
+        dx = this.w / this.scale / 2,
+        dy = this.h / this.scale / 2;
+      cam.x = clamp(cam.x, land.x + dx, land.right - dx);
+      cam.y = clamp(cam.y, land.y + dy, land.bottom - dy);
     }
     zoom(f, x = this.w / 2, y = this.h / 2) {
       const old = this.world(x, y);
-      this.cam.z = clamp(this.cam.z * f, 1, 2.6);
+      this.cam.z = clamp(this.cam.z * f, 0.36, 2.6);
       this.clampCam();
       const updated = this.world(x, y);
       this.cam.x += old.x - updated.x;
@@ -153,8 +151,10 @@
         }
       }
       if (best) return best;
-      return g.s.buildings
-        .slice()
+      return [
+        ...g.s.buildings,
+        ...Valley.sites.filter((o) => !(o.kind === 'chest' && g.s.marks.includes(o.id))),
+      ]
         .sort((a, b) => b.y - a.y)
         .find((b) => {
           const height = b.w * sprites[picture(g.s, b)].ratio;
@@ -184,27 +184,7 @@
       const c = this.c;
       const a = this.world(0, 0),
         b = this.world(this.w, this.h);
-      if (a.y < 0 || b.y > H) {
-        c.fillStyle = '#173828';
-        c.fillRect(0, -180, W, H + 480);
-      }
-      c.drawImage(images.valley, 0, 0, W, H);
-      // Extend forest beyond the playable map while panning to edge plots.
-      if (a.y < 0 || b.y > H) {
-        const above = a.y < 0,
-          edge = above ? 0 : H;
-        for (let j = 0; j < 6; j++)
-          for (let i = 0; i < 20; i++) {
-            const yy = above ? 30 - (5 - j) * 59 : edge + 86 + j * 59;
-            const xx = (i - 0.4) * 90 + (j % 2) * 48 + Math.cos(i * 4 + j) * 12;
-            draw(c, (i + j) % 3 ? 'oak' : 'pine', xx, yy + Math.sin(i * 13 + j) * 14, 115);
-          }
-        const shade = c.createLinearGradient(0, above ? 36 : H - 85, 0, above ? -108 : H + 170);
-        shade.addColorStop(0, '#09261c00');
-        shade.addColorStop(1, '#041813d9');
-        c.fillStyle = shade;
-        c.fillRect(0, above ? -180 : H - 85, W, above ? 218 : 385);
-      }
+      Valley.ground(c, a, b);
       // Reflected light on the stream.
       for (let i = 0; i < 112; i++) {
         const y = (i * 127 + t * (15 + (i % 5))) % H;
@@ -508,13 +488,35 @@
         local: true,
         w: 39,
       }));
-      const deck = [...props, ...s.buildings, ...locals(t), ...guests, ...s.units];
+      const start = this.world(-220, -40),
+        end = this.world(this.w + 220, this.h + 245);
+      const visible = (p) => p.x >= start.x && p.x <= end.x && p.y >= start.y && p.y <= end.y;
+      const far = Valley.nearby(start.x, start.y, end.x, end.y);
+      const deck = [
+        ...props,
+        ...s.buildings,
+        ...locals(t),
+        ...guests,
+        ...s.units,
+        ...Valley.sites,
+        ...far,
+      ].filter(visible);
       deck.sort((a, b) => a.y - b.y);
       for (const a of deck) {
         const selected = ui.ids.includes(a.id),
           hover = ui.hover === a.id;
         if (a.local || TROOPS[a.kind]) this.actor(a, t, selected, hover);
-        else if (a.id) this.building(a, s, t, selected, hover);
+        else if (a.site) {
+          const unlocked = s.marks.includes(a.id);
+          if (unlocked && a.kind === 'chest') continue;
+          if (hover || selected) this.ring(a);
+          oval(c, a.x, a.y - 3, a.w * 0.54, a.w * 0.14, '#40261151');
+          draw(c, a.kind, a.x, a.y, a.w);
+          const top = a.y - a.w * sprites[a.kind].ratio;
+          if (unlocked) draw(c, 'flag', a.x + a.w * 0.42, a.y, 33);
+          if (!unlocked || selected || hover)
+            label(c, a.x, top - 9, a.name, 17, unlocked ? '#abffcf' : '#fff4a6');
+        } else if (a.id) this.building(a, s, t, selected, hover);
         else {
           oval(c, a.x, a.y - 3, a.w * 0.41, a.w * 0.093, '#43361444');
           draw(c, a.kind, a.x, a.y, a.w);
@@ -524,7 +526,7 @@
       const darkness = clamp(-Math.sin((s.time / 240 + 8 / 24) * TAU), 0, 1);
       if (darkness > 0) {
         c.fillStyle = 'rgba(31,34,102,' + darkness * 0.37 + ')';
-        c.fillRect(0, 0, W, H);
+        c.fillRect(start.x, start.y, end.x - start.x, end.y - start.y);
         for (const b of s.buildings) {
           const glow = c.createRadialGradient(b.x, b.y - 21, 1, b.x, b.y - 21, b.w * 0.73);
           glow.addColorStop(0, 'rgba(255,195,77,' + darkness * 0.31 + ')');
@@ -540,7 +542,18 @@
         c.fillRect(px, py, 3, 3);
       }
       for (const a of [...s.buildings, ...s.units])
-        this.status(a, s, ui.ids.includes(a.id), ui.hover === a.id);
+        if (visible(a)) {
+          this.status(a, s, ui.ids.includes(a.id), ui.hover === a.id);
+          if (a.kind === 'fort' || (a.kind === 'hall' && s.online))
+            label(
+              c,
+              a.x,
+              a.y - a.w * sprites[picture(s, a)].ratio - 28,
+              a.enemy ? a.name + ' · ' + a.rank + ' 星' : s.people?.[a.owner]?.name || '城镇',
+              18,
+              a.enemy ? '#ffce96' : a.owner === s.uid ? '#a9ebff' : '#8effd9'
+            );
+        }
       for (const e of this.effects) this.showEffect(e);
       if (ui.casting && ui.aimAt) {
         const color = CIV[ui.casting].color,
@@ -562,38 +575,9 @@
         c.strokeRect(...rect);
       }
       if (!this.lastMap || performance.now() - this.lastMap > 100) {
-        this.mini(s, ui.ids);
+        Valley.drawMap(this.map, s, this, ui.ids, false, ui.marker);
         this.lastMap = performance.now();
       }
-    }
-    mini(s, ids) {
-      const c = this.mc,
-        w = this.map.width,
-        h = this.map.height;
-      c.drawImage(images.valley, 0, 0, w, h);
-      c.fillStyle = '#2c270d26';
-      c.fillRect(0, 0, w, h);
-      for (const a of [...s.buildings, ...s.units]) {
-        const size = a.w ? 17 : 10,
-          x = (a.x / W) * w,
-          y = ((a.y - (a.foot || 0) * 0.4) / H) * h;
-        c.fillStyle = ids.includes(a.id) ? '#fff584' : a.enemy ? '#ff4931' : '#529cff';
-        c.strokeStyle = '#2e2217';
-        c.lineWidth = 2;
-        if (a.w) {
-          c.fillRect(x - size / 2, y - size / 2, size, size);
-          c.strokeRect(x - size / 2, y - size / 2, size, size);
-        } else oval(c, x, y, 5, 5, c.fillStyle, c.strokeStyle);
-      }
-      const origin = this.world(0, 0);
-      c.strokeStyle = '#fffbdc';
-      c.lineWidth = 3;
-      c.strokeRect(
-        (origin.x / W) * w + 1,
-        (origin.y / H) * h + 1,
-        (this.w / this.scale / W) * w - 2,
-        (this.h / this.scale / H) * h - 2
-      );
     }
   }
   Valley.View = View;

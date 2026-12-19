@@ -54,7 +54,7 @@ test('桌面离线实玩，建造、调价、文明、兵营、点化、转职�
   await click('pause');
   await click('build/hotel');
   await at(1084, 435); // the river is not a valid site
-  assert.equal((await state()).buildings.length, 4);
+  assert.equal((await state()).buildings.length, 12);
   await at(886, 357);
   await click('rate/2');
   assert.equal((await state()).buildings.find((b) => b.kind === 'hotel').rate, 2);
@@ -94,12 +94,13 @@ test('桌面离线实玩，建造、调价、文明、兵营、点化、转职�
   );
   await click('all');
   await click('attack');
-  await page.waitForFunction(() => Valley.app.g.s.result === 'win', null, { timeout: 24000 });
-  await click('peace');
-  assert.equal((await state()).result, 'peace');
-  await at(632, 330);
-  await click('stage');
-  assert.equal((await state()).stage, 2);
+  await page.waitForFunction(() => Valley.app.g.s.cleared.fang > 0, null, { timeout: 24000 });
+  assert.equal((await state()).result, 'play');
+  assert.equal((await state()).buildings.filter((b) => b.enemy).length, 8);
+  await page.keyboard.press('m');
+  assert.match(await page.locator('.atlas-count').innerText(), /攻克据点 1/);
+  await click('close');
+  await click('home');
 });
 test('浏览器独立手动存档、自动恢复、重新开局', async (t) => {
   const { page, click, at, ready, state } = await session(t, 1280, 720);
@@ -119,7 +120,7 @@ test('浏览器独立手动存档、自动恢复、重新开局', async (t) => {
   await click('load');
   await click('confirm');
   assert.equal((await state()).main, null);
-  assert.equal((await state()).buildings.length, 5);
+  assert.equal((await state()).buildings.length, 13);
   await click('civ');
   await click('research/tech');
   await click('build/factory');
@@ -134,11 +135,11 @@ test('浏览器独立手动存档、自动恢复、重新开局', async (t) => {
   await click('menu');
   await click('restart');
   await click('confirm');
-  assert.equal((await state()).buildings.length, 4);
+  assert.equal((await state()).buildings.length, 12);
   await click('menu');
   await click('load');
   await click('confirm');
-  assert.equal((await state()).buildings.length, 5);
+  assert.equal((await state()).buildings.length, 13);
 });
 test('手机竖屏触控建造、招兵、学技能、文明面板滚动和下达进攻指令', async (t) => {
   const { click, at, state } = await session(t, 390, 844, true);

@@ -53,6 +53,7 @@
       civ: 'tech',
       desc: '每 5 秒生产 10 金币和 8 木材',
     },
+    fort: { name: '荒野要塞', w: 204, foot: 98, hp: 950 },
     camp: { name: '赤牙营地', w: 185, foot: 94, hp: 860, desc: '击破营地，夺回东岸' },
   };
   const buildOrder = ['hotel', 'barracks', 'mill', 'house', 'tower', 'temple', 'academy', 'factory'];
@@ -174,7 +175,7 @@
       perks: [
         '建造奥术塔，法师入伍。奥术塔产出学识并对敌施法。',
         '酒店每单额外获得 3 学识，全军技能冷却缩短 30%。',
-        '冰封所有敌人 10 秒，并对每个敌军造成 90 点伤害。',
+        '冰封我军周围与赤牙营地的敌军 10 秒，造成 90 点伤害。',
       ],
     },
     tech: {
@@ -214,7 +215,7 @@
     { name: '让士兵学习技能', key: 'learn', reward: 60 },
     { name: '建造文明建筑', key: 'special', reward: 100 },
     { name: '研究二阶文明', key: 'second', reward: 120 },
-    { name: '击破对岸营地', key: 'conquer', reward: 250 },
+    { name: '攻克一座据点', key: 'conquer', reward: 250 },
   ];
   Object.assign(Valley, { BUILD, buildOrder, TROOPS, SKILLS, CIV, researchCosts, rates, quests });
 })();

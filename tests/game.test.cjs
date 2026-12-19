@@ -1,7 +1,7 @@
 'use strict';
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-for (const f of ['terrain', 'data', 'game', 'combat']) require('../js/' + f + '.js');
+for (const f of ['world', 'terrain', 'data', 'game', 'combat', 'explore']) require('../js/' + f + '.js');
 const { Game, BUILD, TROOPS, CIV, dist, capacity, cell, abilityCD } = Valley;
 function run(g, seconds, check) {
   for (let i = 0; i < Math.round(30 * seconds); i++) {
@@ -154,7 +154,8 @@ for (const id in CIV) {
       assert.equal(u.guard, 12);
     }
     if (id === 'arc') {
-      assert.ok(g.enemies.every((e) => e.ice === 10));
+      assert.ok(g.enemies.filter((e) => e.base === g.find('camp').id).every((e) => e.ice === 10));
+      assert.ok(g.enemies.some((e) => e.ice === 0));
       assert.ok(s.raid > 0);
     }
     if (id === 'tech') {
@@ -163,7 +164,7 @@ for (const id in CIV) {
     }
     assert.equal(g.power(id), false);
   });
-  test(id + ' 经营、招募、学习技能、攻营、继续经营、开启第二轮', () => {
+  test(id + ' 经营、招募、学习技能、攻营、继续经营、开发东岸', () => {
     const { g, s, barracks } = setUp(id);
     g.train(barracks, 'knight');
     g.train(barracks, CIV[id].unit);
@@ -172,23 +173,21 @@ for (const id in CIV) {
     assert.equal(s.stats.trained, 2);
     assert.equal(g.allies.length, 5);
     for (const u of g.allies) assert.ok(g.learn(u, 0));
-    g.order(g.allies, g.find('camp'));
+    const camp = g.find('camp');
+    g.order(g.allies, camp);
     run(g, 60);
-    assert.equal(s.result, 'win');
-    assert.equal(g.enemies.length, 0);
-    assert.ok(!g.find('camp'));
-    const old = s.time;
-    run(g, 1);
-    assert.equal(s.time, old);
-    s.result = 'peace';
-    run(g, 1);
-    assert.ok(s.time > old);
-    assert.ok(g.nextStage());
-    assert.equal(s.stage, 2);
     assert.equal(s.result, 'play');
+    assert.ok(!g.find('camp'));
     assert.equal(s.raid, null);
-    assert.ok(g.find('camp'));
-    assert.ok(g.allies.every((u) => u.x < 1050));
+    assert.ok(s.cleared.fang > 0);
+    assert.equal(s.stats.forts, 1);
+    assert.equal(s.buildings.filter((b) => b.kind === 'fort').length, 8);
+    assert.ok(g.enemies.every((u) => u.base !== camp.id));
+    const old = s.time,
+      earned = s.stats.earn;
+    run(g, 20);
+    assert.ok(s.time > old && s.stats.earn > earned);
+    assert.ok(g.place('house', 1274, 415));
   });
 }
 test('兼修保留兵种和建筑，主修技能共用冷却，空放不消耗', () => {

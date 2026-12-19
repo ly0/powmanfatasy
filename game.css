@@ -1767,3 +1767,359 @@ p.signature {
     min-width: 80px;
   }
 }
+#world-tools {
+  position: absolute;
+  bottom: calc(100% + 7px);
+  left: 0;
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: flex-start;
+  gap: 6px;
+}
+#world-tools button {
+  min-width: 145px;
+  padding: 6px 12px;
+  font-size: 15px;
+  white-space: nowrap;
+}
+#world-tools .follow-btn {
+  background: #236a65;
+}
+kbd {
+  font: inherit;
+  font-size: 12px;
+  padding: 1px 5px;
+  border: 1px solid #edc378;
+  border-radius: 4px;
+  color: var(--gold);
+}
+.window.atlas {
+  width: min(94vw, calc((93dvh - 164px) * 1.6), 1240px);
+  min-width: min(94vw, 545px);
+  padding: 12px 18px 15px;
+  gap: 8px;
+  overflow: auto;
+}
+.atlas h2 {
+  font-size: 21px;
+}
+.atlas-count {
+  font-size: 14px;
+}
+#atlas-map {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1.6;
+  flex: none;
+  display: block;
+  cursor: crosshair;
+  border: 3px solid #57341d;
+  border-radius: 6px;
+  background: #91b349;
+  touch-action: manipulation;
+}
+.travel,
+.travel-buttons {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.travel {
+  width: 100%;
+  min-height: 51px;
+  line-height: 1.35;
+}
+.travel strong,
+.travel small {
+  display: block;
+}
+.travel .soft {
+  min-width: 82px;
+  padding: 10px;
+  white-space: nowrap;
+}
+@media (max-width: 760px) {
+  #world-tools {
+    bottom: calc(100% + 4px);
+  }
+  #world-tools button {
+    font-size: 13px;
+    padding: 3px 7px;
+    min-width: 99px;
+    border-width: 2px;
+  }
+  #world-tools kbd {
+    display: none;
+  }
+  .window.atlas {
+    padding: 11px;
+    width: 95vw;
+  }
+  .travel {
+    flex-direction: column;
+    text-align: center;
+  }
+  .travel .soft {
+    font-size: 13px;
+    padding: 8px;
+  }
+}
+@media (max-height: 580px) and (max-width: 760px) {
+  #minibox {
+    display: block;
+    top: 99px;
+    bottom: auto !important;
+  }
+  .mini-frame,
+  #zoom {
+    display: none;
+  }
+  #world-tools {
+    position: static;
+  }
+}
+.town > span {
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.4;
+}
+#members {
+  height: 52px;
+  min-width: 109px;
+  white-space: nowrap;
+  background: linear-gradient(#326756, #214634);
+  font-size: 16px;
+}
+.presence {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #6bf69a;
+  border: 1.5px solid #25633d;
+  box-shadow: 0 0 3px #21bc58;
+  vertical-align: middle;
+  margin-right: 4px;
+}
+.presence.off {
+  background: #a9a192;
+  border-color: #635d4e;
+  box-shadow: none;
+}
+.window.join,
+.window.members,
+.window.identity {
+  overflow: auto;
+  white-space: normal;
+  justify-content: flex-start;
+}
+.window.join {
+  width: min(422px, 94vw);
+  gap: 12px;
+  padding: 21px 27px;
+}
+.join-scene {
+  width: 100%;
+  height: 105px;
+  flex: none;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 12px;
+  background:
+    linear-gradient(#261e260b, #3e1a0050),
+    var(--banners) center 54%/100% auto;
+  border-radius: 9px;
+  border: 3px solid #714015;
+  box-shadow: inset 0 0 14px #2c211263;
+}
+.join-scene .sprite {
+  filter: drop-shadow(0 3px 2px #221002a0);
+  margin-bottom: 4px;
+}
+.join .intro {
+  font-size: 14px;
+  text-align: center;
+}
+.join .continue {
+  width: 100%;
+}
+#enter-world {
+  width: 100%;
+  display: grid;
+  gap: 12px;
+}
+#enter-world label {
+  display: grid;
+  gap: 4px;
+  font-size: 14px;
+}
+.window input {
+  width: 100%;
+  padding: 10px 12px;
+  font: inherit;
+  font-size: 16px;
+  color: #432716;
+  user-select: text;
+  -webkit-user-select: text;
+  background: #fff5d9;
+  border: 2px solid #956132;
+  border-radius: 6px;
+  box-shadow: inset 0 2px 3px #62371833;
+  outline-color: #456d36;
+}
+.login-error {
+  color: #982916;
+}
+.join-links {
+  display: flex;
+  justify-content: space-around;
+  gap: 12px;
+  width: 100%;
+}
+.window .join-links .link,
+.lord-actions .link,
+.window.identity .link,
+.post .link {
+  color: #72421c;
+  text-decoration: underline;
+  text-shadow: none;
+  font-weight: 750;
+}
+.window.members {
+  width: min(835px, 95vw);
+  padding: 18px 22px 16px;
+  gap: 10px;
+}
+.council {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr 1.08fr;
+  gap: 14px;
+  font-size: 14px;
+}
+.council section {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  height: min(52dvh, 415px);
+  border: 2px solid #986330;
+  background: #ffeac2aa;
+  border-radius: 9px;
+  padding: 10px 12px;
+}
+.council h3 {
+  font-size: 16px;
+  border-bottom: 2px solid #ba8448;
+  margin: 0 0 5px;
+  padding: 0 0 6px;
+}
+.lords,
+.chat-feed {
+  overflow: auto;
+  flex: 1;
+}
+.lord {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 0;
+  border-bottom: 1px solid #bb884a66;
+}
+.lord strong {
+  word-break: break-all;
+}
+.lord small {
+  font-size: 11px;
+}
+.lord-actions {
+  margin-left: auto;
+}
+.lord-actions .link {
+  gap: 2px;
+  font-size: 13px;
+  white-space: nowrap;
+  padding: 5px 0;
+}
+.post {
+  padding: 7px 3px;
+  overflow-wrap: anywhere;
+  font-weight: 550;
+  line-height: 1.45;
+}
+.post b {
+  color: #325e38;
+}
+.post.event,
+.post.event b {
+  color: #8b5729;
+}
+.post .link {
+  display: inline-flex;
+  margin-left: 6px;
+  padding: 0;
+}
+#world-chat {
+  display: flex;
+  gap: 4px;
+  padding-top: 6px;
+}
+#world-chat .soft {
+  min-width: 54px;
+  padding: 5px;
+}
+#world-chat input {
+  min-width: 0;
+  font-size: 14px;
+}
+#my-code {
+  font-family: monospace;
+  font-size: 14px;
+  text-align: center;
+}
+@media (max-width: 760px) {
+  #members {
+    height: 39px;
+    min-width: 84px;
+    font-size: 13px;
+    gap: 2px;
+  }
+  .window.members,
+  .window.join {
+    padding: 14px;
+  }
+  .council {
+    grid-template-columns: 1fr;
+    gap: 7px;
+  }
+  .council section {
+    height: 35dvh;
+    min-height: 178px;
+  }
+  .council section:first-child {
+    height: 27dvh;
+  }
+  .council h3 {
+    font-size: 14px;
+  }
+  .lord {
+    padding: 5px 0;
+  }
+  .lord-actions {
+    display: flex;
+    gap: 5px;
+  }
+  .join .intro {
+    font-size: 13px;
+  }
+}
+@media (max-height: 580px) {
+  .join-scene {
+    display: none;
+  }
+  .council section {
+    min-height: 220px;
+  }
+}
